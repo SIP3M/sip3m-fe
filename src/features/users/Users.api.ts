@@ -148,6 +148,19 @@ export const getActiveReviewers = async (): Promise<ReviewerOption[]> => {
 };
 
 /**
+ * Daftar verifikator administrasi aktif (REVIEWER_ADMINISTRASI) —
+ * endpoint GET /users/admin-verifiers, dipakai modal plotting terpadu.
+ * Terpisah dari getActiveReviewers: STAFF_LPPM tidak punya
+ * permission pengguna.lihat (hanya pengguna.lihat-reviewer).
+ */
+export const getActiveAdminVerifiers = async (): Promise<ReviewerOption[]> => {
+  const res = await api.get<{ data: ReviewerOption[] }>(
+    "/users/admin-verifiers",
+  );
+  return res.data.data;
+};
+
+/**
  * Create new user
  * @param data - User creation payload
  */

@@ -93,6 +93,8 @@ export interface BulkAssignReviewersResponse {
       title: string;
       reviewerId: number;
       reviewerName: string;
+      adminVerifierId?: number;
+      adminVerifierName?: string;
     }>;
     failed: Array<{
       proposalId: number;
@@ -116,14 +118,22 @@ export const editProposalApi = async (id: number, formData: FormData) => {
  * ditugaskan ke 1 reviewer pilihan admin (mode manual); tanpa field ini →
  * sistem memilih reviewer otomatis per proposal. Proposal bermasalah
  * (sudah terplot/konflik) dilewati dan masuk `failed`.
+ * @param adminVerifierId Opsional — verifikator administrasi SERAGAM untuk
+ * semua proposal yang berhasil. Kombinasi beda-beda per proposal pakai
+ * POST /proposals/{id}/plotting.
  */
 export const bulkAssignProposalReviewers = async (
   proposalIds: number[],
   reviewerId?: number,
+  adminVerifierId?: number,
 ): Promise<BulkAssignReviewersResponse> => {
+  const body: Record<string, unknown> = { proposalIds };
+  if (reviewerId !== undefined) body.reviewerId = reviewerId;
+  if (adminVerifierId !== undefined) body.adminVerifierId = adminVerifierId;
+
   const res = await api.post<BulkAssignReviewersResponse>(
     "/proposals/bulk-assign-reviewers",
-    reviewerId !== undefined ? { proposalIds, reviewerId } : { proposalIds },
+    body,
   );
   return res.data;
 };

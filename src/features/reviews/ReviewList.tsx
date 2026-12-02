@@ -26,6 +26,8 @@ const ITEMS_PER_PAGE = 5;
 const STATUS_FILTER_OPTIONS = [
   { value: "ALL", label: "Semua Status" },
   { value: "DRAFT", label: "Draft" },
+  { value: "SUBMITTED", label: "Diajukan — antrean administrasi" },
+  { value: "ADMIN_REVISION", label: "Revisi Administrasi" },
   { value: "ADMIN_VERIFIED", label: "Terverifikasi — siap plotting" },
   { value: "UNDER_REVIEW", label: "Under Review" },
   { value: "REVISION", label: "Revision" },
@@ -39,6 +41,21 @@ type StatusFilterValue = (typeof STATUS_FILTER_OPTIONS)[number]["value"];
 type ProposalStatusFilterValue = Exclude<StatusFilterValue, "ALL">;
 
 const normalizeStatus = (status: string) => status.trim().toUpperCase();
+
+/**
+ * Status yang boleh menerima PLOTTING TERPADU — samakan dengan gate
+ * backend (SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED). Penugasan boleh
+ * dilakukan sebelum verifikasi administrasi selesai; reviewer ilmiah
+ * baru menilai setelah administrasi LOLOS.
+ */
+const PLOTTABLE_STATUSES: readonly string[] = [
+  "SUBMITTED",
+  "ADMIN_REVISION",
+  "ADMIN_VERIFIED",
+];
+
+const isPlottableStatus = (status: string) =>
+  PLOTTABLE_STATUSES.includes(normalizeStatus(status));
 
 const isStatusFilteredResult = (
   items: Array<{ status: string }>,
@@ -221,7 +238,7 @@ export default function ReviewList() {
     allSubmittedProposals.every((proposal) => selectedIds.has(proposal.id));
 
   const toggleProposalSelection = (proposal: Proposal) => {
-    if (normalizeStatus(proposal.status) !== "ADMIN_VERIFIED") return;
+    if (!isPlottableStatus(proposal.status)) return;
 
     setSelectedProposals((prev) => {
       const exists = prev.some((item) => item.id === proposal.id);
@@ -255,13 +272,13 @@ export default function ReviewList() {
         debouncedSearch,
         statusFilter,
       );
-      const submittedItems = allItems.filter(
-        (item) => normalizeStatus(item.status) === "ADMIN_VERIFIED",
+      const submittedItems = allItems.filter((item) =>
+        isPlottableStatus(item.status),
       );
 
       if (submittedItems.length === 0) {
         setWarningMessage(
-          "Tidak ada proposal berstatus ADMIN_VERIFIED untuk dipilih.",
+          "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED untuk dipilih.",
         );
         setAllSubmittedProposals([]);
         return;
@@ -323,11 +340,13 @@ export default function ReviewList() {
     setWarningMessage(null);
 
     const proposalIds = selectedProposals
-      .filter((proposal) => normalizeStatus(proposal.status) === "ADMIN_VERIFIED")
+      .filter((proposal) => isPlottableStatus(proposal.status))
       .map((proposal) => proposal.id);
 
     if (proposalIds.length === 0) {
-      setError("Tidak ada proposal ADMIN_VERIFIED yang dipilih.");
+      setError(
+        "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED yang dipilih.",
+      );
       return;
     }
 
@@ -356,12 +375,17 @@ export default function ReviewList() {
     applyBulkResult(res);
   };
 
-  const handleAssigned = (reviewer: { id: number; name: string }) => {
+  const handleAssigned = (
+    reviewer: { id: number; name: string },
+    adminVerifier?: { id: number; name: string } | null,
+  ) => {
     const target = pickingProposal;
     const assignedAt = new Date().toISOString();
     setPickingProposal(null);
     setSuccessMessage(
-      `Reviewer ${reviewer.name} berhasil diplot untuk proposal ini.`,
+      adminVerifier
+        ? `Reviewer ${reviewer.name} dan verifikator ${adminVerifier.name} berhasil ditugaskan untuk proposal ini.`
+        : `Reviewer ${reviewer.name} berhasil diplot untuk proposal ini.`,
     );
     setError(null);
 
@@ -374,7 +398,8 @@ export default function ReviewList() {
       setProposals((prev) => applyReviewerOverrides(prev));
     }
 
-    // Perbarui dialog detail agar nama reviewer langsung tampil.
+    // Perbarui dialog detail agar nama reviewer & verifikator langsung
+    // tampil (adminVerifier undefined = verifikator tidak disentuh).
     setDetailProposal((prev) =>
       prev
         ? {
@@ -383,6 +408,9 @@ export default function ReviewList() {
               name: reviewer.name,
               assigned_at: assignedAt,
             },
+            ...(adminVerifier !== undefined
+              ? { admin_verifier: adminVerifier }
+              : {}),
           }
         : prev,
     );
@@ -390,7 +418,10 @@ export default function ReviewList() {
     void loadProposals(currentPage, debouncedSearch, statusFilter);
   };
 
-  const handleReassigned = (reviewer: { id: number; name: string }) => {
+  const handleReassigned = (
+    reviewer: { id: number; name: string },
+    adminVerifier?: { id: number; name: string } | null,
+  ) => {
     const edited = editingProposal;
     setEditingProposal(null);
     setSuccessMessage(
@@ -412,7 +443,8 @@ export default function ReviewList() {
       setSelectedProposals((prev) => applyReviewerOverrides(prev));
       setAllSubmittedProposals((prev) => applyReviewerOverrides(prev));
 
-      // Perbarui dialog detail agar nama reviewer langsung tampil.
+      // Perbarui dialog detail agar nama reviewer & verifikator langsung
+      // tampil (adminVerifier undefined = verifikator tidak disentuh).
       setDetailProposal((prev) =>
         prev && prev.id === edited.id
           ? {
@@ -421,7 +453,33 @@ export default function ReviewList() {
                 name: reviewer.name,
                 assigned_at: assignedAt,
               },
+              ...(adminVerifier !== undefined
+                ? { admin_verifier: adminVerifier }
+                : {}),
             }
+          : prev,
+      );
+    }
+
+    void loadProposals(currentPage, debouncedSearch, statusFilter);
+  };
+
+  // Hanya verifikator administrasi yang berubah — pesan sukses harus
+  // spesifik (bukan "reviewer diubah") dan daftar dimuat ulang.
+  const handleAdminVerifierChanged = (
+    adminVerifier: { id: number; name: string } | null,
+  ) => {
+    const edited = editingProposal;
+    setEditingProposal(null);
+    setSuccessMessage(
+      "Penugasan verifikator administrasi berhasil diperbarui.",
+    );
+    setError(null);
+
+    if (edited) {
+      setDetailProposal((prev) =>
+        prev && prev.id === edited.id
+          ? { ...prev, admin_verifier: adminVerifier }
           : prev,
       );
     }
@@ -450,12 +508,13 @@ export default function ReviewList() {
 
         <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
           Catatan: proposal berstatus{" "}
-          <span className="font-semibold">ADMIN_VERIFIED</span> bisa dipilih untuk
-          plotting massal; plotting manual tersedia untuk proposal{" "}
-          <span className="font-semibold">ADMIN_VERIFIED</span> /{" "}
-          <span className="font-semibold">UNDER_REVIEW</span> yang belum terplot.
-          Penugasan reviewer dapat diubah melalui ikon pensil pada kolom Aksi
-          untuk proposal yang sudah terplot.
+          <span className="font-semibold">SUBMITTED</span> /{" "}
+          <span className="font-semibold">ADMIN_REVISION</span> /{" "}
+          <span className="font-semibold">ADMIN_VERIFIED</span> bisa dipilih
+          untuk plotting terpadu (reviewer + verifikator administrasi dalam
+          satu aksi). Penugasan tetap bisa diubah setelahnya melalui ikon
+          pensil pada kolom Aksi. Reviewer ilmiah baru menilai setelah
+          proposal lolos verifikasi administrasi.
         </div>
       </div>
 
@@ -510,8 +569,8 @@ export default function ReviewList() {
               />
               <span>
                 {isSelectingAll
-                  ? "Memuat semua proposal ADMIN_VERIFIED..."
-                  : "Pilih semua proposal ADMIN_VERIFIED (semua halaman)"}
+                  ? "Memuat semua proposal siap plotting..."
+                  : "Pilih semua proposal siap plotting (semua halaman)"}
               </span>
             </label>
 
@@ -533,6 +592,9 @@ export default function ReviewList() {
                 <th className="px-4 py-4 text-left font-medium">Bidang</th>
                 <th className="px-4 py-4 text-left font-medium">Status</th>
                 <th className="px-4 py-4 text-left font-medium">Reviewer</th>
+                <th className="px-4 py-4 text-left font-medium">
+                  Verifikator Administrasi
+                </th>
                 <th className="px-4 py-4 text-center font-medium">Aksi</th>
               </tr>
             </thead>
@@ -541,7 +603,7 @@ export default function ReviewList() {
               {isLoadingProposals ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-6 py-8 text-center text-gray-500"
                   >
                     Memuat proposal...
@@ -550,7 +612,7 @@ export default function ReviewList() {
               ) : proposals.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={6}
+                    colSpan={7}
                     className="px-6 py-8 text-center text-gray-500"
                   >
                     Tidak ada proposal.
@@ -621,7 +683,7 @@ export default function ReviewList() {
                 <p className="text-sm text-gray-500">
                   {selectedCount > 0
                     ? "Proposal yang dipilih akan diproses sekaligus."
-                    : "Pilih proposal ADMIN_VERIFIED dari tabel di sebelah kiri."}
+                    : "Pilih proposal siap plotting (SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED) dari tabel di sebelah kiri."}
                 </p>
               </div>
 
@@ -644,8 +706,8 @@ export default function ReviewList() {
                 </span>
               </div>
               <p className="mt-2 text-xs text-gray-500">
-                Hanya proposal berstatus ADMIN_VERIFIED yang akan dikirim ke endpoint
-                bulk plotting.
+                Hanya proposal berstatus SUBMITTED / ADMIN_REVISION /
+                ADMIN_VERIFIED yang akan dikirim ke endpoint bulk plotting.
               </p>
             </div>
 
@@ -810,6 +872,14 @@ export default function ReviewList() {
                       "Belum terplot"}
                   </dd>
                 </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-xs uppercase tracking-wide text-gray-400">
+                    Verifikator Administrasi
+                  </dt>
+                  <dd className="text-sm text-gray-700">
+                    {detailProposal.admin_verifier?.name || "Belum ditugaskan"}
+                  </dd>
+                </div>
               </dl>
 
               {detailProposal.abstrak && (
@@ -850,20 +920,30 @@ export default function ReviewList() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="font-semibold text-gray-800">
-                      Penugasan Reviewer
+                      Penugasan Reviewer &amp; Verifikator Administrasi
                     </h3>
                     <p className="mt-1 text-xs text-gray-500">
-                      {detailProposal.assigned_reviewer
-                        ? "Reviewer sudah ditugaskan untuk proposal ini."
+                      {detailProposal.assigned_reviewer ||
+                      detailProposal.admin_verifier
+                        ? "Penugasan sudah tersimpan dan dapat diubah kapan saja."
                         : "Pilih reviewer aktif untuk menugaskan proposal ini."}
                     </p>
                   </div>
 
-                  {detailProposal.assigned_reviewer ? (
-                    <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {detailProposal.assigned_reviewer && (
                       <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-600">
-                        Terplot: {detailProposal.assigned_reviewer.name}
+                        Reviewer: {detailProposal.assigned_reviewer.name}
                       </span>
+                    )}
+                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-600">
+                      Verifikator:{" "}
+                      {detailProposal.admin_verifier?.name ||
+                        "Belum ditugaskan"}
+                    </span>
+                    {isPlottableStatus(detailProposal.status) ||
+                    detailProposal.assigned_reviewer ||
+                    detailProposal.admin_verifier ? (
                       <button
                         type="button"
                         onClick={() => setEditingProposal(detailProposal)}
@@ -872,28 +952,27 @@ export default function ReviewList() {
                         <Pencil size={15} />
                         Edit Penugasan
                       </button>
-                    </div>
-                  ) : ["ADMIN_VERIFIED", "UNDER_REVIEW"].includes(
-                      normalizeStatus(detailProposal.status),
-                    ) ? (
-                    <button
-                      type="button"
-                      onClick={() => setPickingProposal(detailProposal)}
-                      className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                    >
-                      Pilih Reviewer
-                    </button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-500">
-                      Belum terplot
-                    </span>
-                  )}
+                    ) : null}
+                  </div>
                 </div>
 
+                {!detailProposal.assigned_reviewer &&
+                !detailProposal.admin_verifier &&
+                isPlottableStatus(detailProposal.status) ? (
+                  <button
+                    type="button"
+                    onClick={() => setPickingProposal(detailProposal)}
+                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-blue-600 px-3 py-2 text-sm font-medium text-white hover:bg-blue-700"
+                  >
+                    Pilih Reviewer
+                  </button>
+                ) : null}
+
                 <p className="mt-3 text-xs text-gray-500">
-                  {detailProposal.assigned_reviewer
-                    ? "Penugasan reviewer dapat diubah melalui tombol Edit Penugasan."
-                    : "Pilih reviewer aktif untuk menugaskan proposal ini. Penugasan masih dapat diubah setelah tersimpan."}
+                  Penugasan dapat diubah melalui tombol Edit Penugasan.
+                  Verifikator yang ditugaskan tetap harus mengklaim sendiri
+                  proposal ini; tanpa pilihan verifikator, proposal masuk
+                  antrean klaim bebas.
                 </p>
               </section>
             </>
@@ -938,13 +1017,13 @@ export default function ReviewList() {
           if (!open) setEditingProposal(null);
         }}
         onReassigned={handleReassigned}
+        onAdminVerifierChanged={handleAdminVerifierChanged}
       />
 
       <PlotToReviewerModal
         open={showPlotToReviewer}
-        proposals={selectedProposals.filter(
-          (proposal) =>
-            normalizeStatus(proposal.status) === "ADMIN_VERIFIED",
+        proposals={selectedProposals.filter((proposal) =>
+          isPlottableStatus(proposal.status),
         )}
         onOpenChange={setShowPlotToReviewer}
         onCompleted={handlePlotToReviewerCompleted}
