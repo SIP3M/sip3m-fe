@@ -1,15 +1,13 @@
 import { useEffect, useState } from "react";
+import axios from "axios";
 import {
   Award,
   Check,
   CheckCircle2,
-  ChevronRight,
-  FileText,
   Loader2,
   Save,
   Users,
 } from "lucide-react";
-import { useAuthStore } from "@/features/auth/auth.store";
 import {
   bulkUpsertPenilaian,
   getPenilaianBimbingan,
@@ -28,6 +26,13 @@ const BOBOT = {
   laporan: 0.20,
   sikap: 0.10,
 };
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  axios.isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message || fallback
+    : error instanceof Error
+      ? error.message
+      : fallback;
 
 function hitungNilaiDanGrade(item: {
   kehadiran: number;
@@ -56,7 +61,6 @@ function hitungNilaiDanGrade(item: {
 }
 
 export default function PenilaianMahasiswaDplPage() {
-  const user = useAuthStore((s) => s.user);
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<PenilaianBimbinganResponse | null>(null);
   const [pesertaList, setPesertaList] = useState<PesertaPenilaianItem[]>([]);
@@ -76,7 +80,7 @@ export default function PenilaianMahasiswaDplPage() {
       const res = await getPenilaianBimbingan();
       setData(res);
       setPesertaList(res.peserta);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("[GET_PENILAIAN_DPL_ERROR]", err);
     } finally {
       setLoading(false);
@@ -133,8 +137,8 @@ export default function PenilaianMahasiswaDplPage() {
         ),
       );
       showToast(`Penilaian untuk ${item.nama} berhasil disimpan.`);
-    } catch (err: any) {
-      alert(err?.response?.data?.message || "Gagal menyimpan penilaian.");
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, "Gagal menyimpan penilaian."));
     } finally {
       setSavingId(null);
     }
@@ -162,8 +166,8 @@ export default function PenilaianMahasiswaDplPage() {
         })),
       );
       showToast("Semua nilai mahasiswa berhasil disimpan.");
-    } catch (err: any) {
-      alert(err?.response?.data?.message || "Gagal menyimpan penilaian massal.");
+    } catch (err: unknown) {
+      alert(getErrorMessage(err, "Gagal menyimpan penilaian massal."));
     } finally {
       setSavingAll(false);
     }

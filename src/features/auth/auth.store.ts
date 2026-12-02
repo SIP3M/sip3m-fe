@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import axios from "axios";
 import { User } from "./auth.types";
 import { getCurrentUser, logout as logoutApi } from "./auth.api";
 import {
@@ -7,6 +8,13 @@ import {
   getStoredUser,
   setStoredUser,
 } from "@/services/storage";
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  axios.isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message || error.message || fallback
+    : error instanceof Error
+      ? error.message
+      : fallback;
 
 interface AuthState {
   user: User | null;
@@ -51,11 +59,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       const response = await getCurrentUser();
       setStoredUser(response.data);
       set({ user: response.data, isLoading: false, error: null });
-    } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        "Failed to initialize session";
+    } catch (error: unknown) {
+      const errorMessage = getErrorMessage(error, "Failed to initialize session");
 
       // Invalid token -> clear dengan broadcast (sesi kadaluarsa / 401) biar tab lain ikut logout
       clearAuthSession();
@@ -68,11 +73,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       const response = await getCurrentUser();
       setStoredUser(response.data);
       set({ user: response.data, isLoading: false });
-    } catch (error: any) {
-      const errorMessage =
-        error.response?.data?.message ||
-        error.message ||
-        "Failed to fetch user";
+    } catch (error: unknown) {
+      const errorMessage = getErrorMessage(error, "Failed to fetch user");
       set({ error: errorMessage, isLoading: false, user: null });
       clearAuthSession();
     }

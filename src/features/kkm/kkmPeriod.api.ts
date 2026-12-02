@@ -37,7 +37,7 @@ export const getKkmPeriodById = async (id: number | string): Promise<GetKkmPerio
 };
 
 /** summary optional: if BE has not released, caller should fallback to dummy 0 */
-export const getKkmPeriodSummary = async (id: number | string): Promise<any> => {
+export const getKkmPeriodSummary = async (id: number | string): Promise<unknown> => {
   const res = await api.get(`${BASE}/${id}/summary`);
   return res.data;
 };
@@ -62,7 +62,7 @@ export const updateKkmPeriodStatus = async (id: number | string, status: string)
   return res.data;
 };
 
-export const runKkmAutoComplete = async (): Promise<{ message: string; data?: any }> => {
-  const res = await api.post<{ message: string; data?: any }>(`${BASE}/run-auto-complete`);
+export const runKkmAutoComplete = async (): Promise<{ message: string; data?: unknown }> => {
+  const res = await api.post<{ message: string; data?: unknown }>(`${BASE}/run-auto-complete`);
   return res.data;
 };

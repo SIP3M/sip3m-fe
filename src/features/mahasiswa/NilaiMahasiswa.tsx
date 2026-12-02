@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  Award,
   CheckCircle2,
-  FileText,
-  GraduationCap,
   Loader2,
   Medal,
-  ShieldCheck,
-  Star,
 } from "lucide-react";
 import {
   PolarAngleAxis,

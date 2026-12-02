@@ -9,7 +9,6 @@ import {
   X,
   Calendar,
   Upload,
-  AlertCircle,
   ArrowLeft,
 } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -809,13 +808,13 @@ export default function ProposalDosen() {
     setFormValues({
       title: proposal.title,
       faculty: proposal.faculty || "",
-      prodi: (proposal as any).prodi || "",
+      prodi: proposal.prodi || "",
       skema: toSkemaLabel(proposal.skema),
       sumber_data_penelitian: proposal.sumber_data_penelitian || "",
-      detail_sumber_penelitian: (proposal as any).detail_sumber_penelitian || "",
+      detail_sumber_penelitian: proposal.detail_sumber_penelitian || "",
       tujuan_penelitian: proposal.tujuan_penelitian || "",
        metode_penelitian: proposal.metode_penelitian || "",
-       abstrak: (proposal as any).abstrak || "",
+       abstrak: proposal.abstrak || "",
       instansi: proposal.instansi || "",
       dosen_terlibat: proposal.dosen_terlibat || "",
       nidn_dosen_terlibat: proposal.nidn_dosen_terlibat || "",
@@ -914,7 +913,14 @@ export default function ProposalDosen() {
                 return updated;
               });
             }
-          } catch { }
+          } catch (error: unknown) {
+            setError(
+              getErrorMessage(
+                error,
+                `Gagal memuat program studi mahasiswa dengan NIM ${nimVal}.`,
+              ),
+            );
+          }
         })(nims[i], i);
       }
     }

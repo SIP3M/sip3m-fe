@@ -9,7 +9,7 @@ import {
   type KkmKelompokDokumen,
   type KkmKelompokDokumenType,
 } from "./kkmKelompok.types";
-import { getKkmErrorMessage } from "./kkmKelompok.ui";
+import { getKkmErrorMessage } from "./kkmKelompok.utils";
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 

@@ -1,4 +1,4 @@
-import { FileText, CheckCircle, Clock, TrendingUp, BookOpen, Users, Calendar } from "lucide-react";
+import { FileText, CheckCircle, Clock, TrendingUp, BookOpen } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 export default function ReviewerDashboard() {

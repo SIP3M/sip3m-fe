@@ -1,4 +1,5 @@
 import { useState } from "react";
+import axios from "axios";
 import { api } from "@/services/api";
 import { useJabatanMaster } from "./useJabatanMaster";
 
@@ -36,8 +37,14 @@ export function AssignJabatanModal({
       });
       onSuccess();
       onClose();
-    } catch (err: any) {
-      setError(err.response?.data?.message || "Gagal mengubah jabatan");
+    } catch (err: unknown) {
+      setError(
+        axios.isAxiosError<{ message?: string }>(err)
+          ? err.response?.data?.message || "Gagal mengubah jabatan"
+          : err instanceof Error
+            ? err.message
+            : "Gagal mengubah jabatan",
+      );
     } finally {
       setSubmitting(false);
     }

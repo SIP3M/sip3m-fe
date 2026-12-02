@@ -126,7 +126,6 @@ export default function DosenDashboard() {
 
   useEffect(() => {
     void fetchDashboard();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const activeProjects = useMemo(

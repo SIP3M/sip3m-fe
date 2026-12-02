@@ -54,14 +54,11 @@ export default function AdminVerificationHistory() {
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [hanyaSaya, setHanyaSaya] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    setIsLoading(true);
-    setError(null);
-
     getAdminVerificationHistory({ page, hanya_saya: hanyaSaya })
       .then((res) => {
         if (cancelled) return;
@@ -100,6 +97,8 @@ export default function AdminVerificationHistory() {
             type="checkbox"
             checked={hanyaSaya}
             onChange={(e) => {
+              setIsLoading(true);
+              setError(null);
               setHanyaSaya(e.target.checked);
               setPage(1);
             }}
@@ -180,7 +179,11 @@ export default function AdminVerificationHistory() {
             <Pagination
               page={page}
               totalPages={totalPages}
-              onPageChange={setPage}
+              onPageChange={(nextPage) => {
+                setIsLoading(true);
+                setError(null);
+                setPage(nextPage);
+              }}
               isLoading={isLoading}
             />
           </div>

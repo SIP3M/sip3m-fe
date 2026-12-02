@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import axios from "axios";
 import {
   ArrowLeft,
   ArrowRight,
@@ -41,6 +42,13 @@ const BADGE_CLASS: Record<string, string> = {
 const badgeFor = (nama: string) =>
   BADGE_CLASS[nama] || "bg-slate-100 text-slate-700";
 
+const getErrorMessage = (error: unknown, fallback: string) =>
+  axios.isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message || fallback
+    : error instanceof Error
+      ? error.message
+      : fallback;
+
 /**
  * Master Data — Role & Permission.
  * - Daftar role (card grid) + jumlah pengguna/izin
@@ -78,8 +86,8 @@ export default function RolePermission() {
     try {
       const data = await getRoles();
       setRoles(data);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Gagal memuat daftar role.");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal memuat daftar role."));
     } finally {
       setLoading(false);
     }
@@ -116,11 +124,9 @@ export default function RolePermission() {
         for (const m of matrices) matrix[m.id] = m.aktif;
         setFullPermissions(perms);
         setFullMatrix(matrix);
-      } catch (err: any) {
+      } catch (err: unknown) {
         if (!cancelled) {
-          setFullError(
-            err?.response?.data?.message || "Gagal memuat matriks penuh.",
-          );
+          setFullError(getErrorMessage(err, "Gagal memuat matriks penuh."));
         }
       } finally {
         if (!cancelled) setFullLoading(false);
@@ -161,8 +167,8 @@ export default function RolePermission() {
         salin_dari_role_id: "",
       });
       setView({ mode: "detail", roleId: res.data.id });
-    } catch (err: any) {
-      setFormError(err?.response?.data?.message || "Gagal membuat role.");
+    } catch (err: unknown) {
+      setFormError(getErrorMessage(err, "Gagal membuat role."));
     } finally {
       setCreating(false);
     }
@@ -177,8 +183,8 @@ export default function RolePermission() {
     try {
       await deleteRole(role.id);
       await fetchRoles();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Gagal menghapus role.");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menghapus role."));
     }
   };
 

@@ -1,19 +1,8 @@
 import {
-  LayoutDashboard,
-  Users,
-  FileText,
-  UserCheck,
-  Activity,
-  Wallet,
-  ClipboardList,
   LogOut,
-  Upload,
   Globe,
-  CheckCheck,
-  CheckSquare,
   FileCheck,
 } from "lucide-react";
-import { Checkbox } from "radix-ui";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { usePermission } from "@/features/auth/usePermission";

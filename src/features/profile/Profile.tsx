@@ -32,15 +32,15 @@ export default function Profile() {
   };
 
   const namaLengkap = user?.name || "-";
-  const nidn = (user as any)?.nidn_nip || "-";
+  const nidn = user?.nidn || user?.nim || "-";
   const roleKey = user?.roles?.roles;
   const isDosen = roleKey === APP_ROLES.DOSEN;
 
   // Field di bawah ini BELUM DIPASTIKAN ada di object `user` dari useAuthStore.
-  const fakultas = (user as any)?.fakultas || "-";
-  const programStudi = (user as any)?.program_studi || "-";
-  const emailUmc = (user as any)?.email || "-";
-  const noHandphone = (user as any)?.phone || "-";
+  const fakultas = user?.fakultas || "-";
+  const programStudi = user?.program_studi || "-";
+  const emailUmc = user?.email || "-";
+  const noHandphone = user?.nomor_hp || "-";
 
   // Section "Penugasan DPL KKM" — belum ada API/data untuk ini.
   const dplAssignment: {

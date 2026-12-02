@@ -39,7 +39,7 @@ const OAuthCallback = () => {
       // Kalau URL tidak memiliki token atau user, tendang balik ke Login
       navigate("/");
     }
-  }, [searchParams, navigate, setUser]);
+  }, [searchParams, navigate, setUser, fetchCurrentUser]);
 
   // Tampilan saat FE sedang memproses (hanya muncul sekian milidetik)
   return (

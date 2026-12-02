@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, FormEvent, useRef } from "react";
+import axios from "axios";
 import {
   Check,
   Upload,
@@ -73,13 +74,11 @@ export default function ProjectDosen() {
   const [anggaranFile, setAnggaranFile] = useState<File | null>(null);
   // Field baru sesuai desain — belum dikirim ke API, tinggal aktifkan
   // di submitUpload() begitu backend menerima field ini.
-  const [dokumentasiFile, setDokumentasiFile] = useState<File | null>(null);
 
   // Refs
   const laporanRef = useRef<HTMLInputElement>(null);
   const logbookRef = useRef<HTMLInputElement>(null);
   const anggaranRef = useRef<HTMLInputElement>(null);
-  const dokumentasiRef = useRef<HTMLInputElement>(null);
 
   // Fetch
   useEffect(() => {
@@ -100,8 +99,13 @@ export default function ProjectDosen() {
       });
       setProjects(res.data);
       setMeta(res.meta);
-    } catch (err: any) {
-      setError(err?.response?.data?.message || err.message || "Gagal memuat proyek.");
+    } catch (err: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(err)
+        ? err.response?.data?.message || err.message
+        : err instanceof Error
+          ? err.message
+          : undefined;
+      setError(message || "Gagal memuat proyek.");
     } finally {
       setIsLoading(false);
     }
@@ -118,7 +122,6 @@ export default function ProjectDosen() {
     setLaporanFile(null);
     setLogbookFile(null);
     setAnggaranFile(null);
-    setDokumentasiFile(null);
     setIsModalOpen(true);
   };
 
@@ -161,8 +164,13 @@ export default function ProjectDosen() {
           : "Dokumen berhasil diunggah dan langsung disetujui otomatis, kecuali laporan akhir yang tetap menunggu persetujuan Ketua LPPM.",
       );
       fetchProjects();
-    } catch (err: any) {
-      alert(err?.response?.data?.message || err.message || "Gagal mengunggah dokumen.");
+    } catch (err: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(err)
+        ? err.response?.data?.message || err.message
+        : err instanceof Error
+          ? err.message
+          : undefined;
+      alert(message || "Gagal mengunggah dokumen.");
     } finally {
       setIsUploading(false);
     }
@@ -702,8 +710,6 @@ export default function ProjectDosen() {
                     <input
                       type="file"
                       accept=".pdf,.docx,.xlsx,.zip"
-                      ref={dokumentasiRef}
-                      onChange={(e) => setDokumentasiFile(e.target.files?.[0] || null)}
                       className="block w-full text-sm text-gray-600 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-gray-100 file:text-gray-700 hover:file:bg-gray-200 border border-gray-200 rounded-xl p-1 outline-none transition-all cursor-pointer"
                     />
                   </div>

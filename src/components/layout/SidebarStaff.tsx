@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import {
   LayoutDashboard,
   UserCheck,
@@ -25,28 +25,16 @@ export default function Sidebar() {
   const isKkmPath = (path: string) => path.startsWith("/staff-lppm/kkm");
 
   // Tab awal ditentukan dari URL agar refresh di halaman KKM tidak balik ke tab Penelitian
-  const [activeTab, setActiveTab] = useState<"penelitian" | "kkm">(
-    isKkmPath(location.pathname) ? "kkm" : "penelitian"
-  );
+  const activeTab = isKkmPath(location.pathname) ? "kkm" : "penelitian";
   const [isResearchOpen, setIsResearchOpen] = useState(true);
   const [isKkmOpen, setIsKkmOpen] = useState(true);
 
-  // Sinkronisasi tab jika user berpindah halaman lewat URL / navigasi
-  useEffect(() => {
-    if (isKkmPath(location.pathname)) {
-      setActiveTab("kkm");
-      setIsKkmOpen(true);
-    } else {
-      setActiveTab("penelitian");
-      setIsResearchOpen(true);
-    }
-  }, [location.pathname]);
-
   const handleTabChange = (tab: "penelitian" | "kkm") => {
-    setActiveTab(tab);
     if (tab === "penelitian") {
+      setIsResearchOpen(true);
       navigate("/staff-lppm/staff-dashboard");
     } else {
+      setIsKkmOpen(true);
       navigate("/staff-lppm/kkm/dashboard");
     }
   };

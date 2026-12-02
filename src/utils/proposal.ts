@@ -109,18 +109,17 @@ export const countMhsRows = (rows: unknown[]): number => rows.length;
 
 export type RowLike = { nama?: string; nidn?: string; nim?: string };
 export const getRowCounts = (rows: RowLike[]): { dosen: number; nidn: number; namaMhs: number; nim: number } => {
-  const dosenTokens: string[] = [];
   const nidnTokens: string[] = [];
   const namaTokens: string[] = [];
   const nimTokens: string[] = [];
-  for (const r of rows as any[]) {
+  for (const r of rows) {
     if (typeof r.nama === "string") namaTokens.push(...splitList(r.nama));
     if (typeof r.nidn === "string") nidnTokens.push(...splitList(r.nidn));
     if (typeof r.nim === "string") nimTokens.push(...splitList(r.nim));
   }
   return {
-    dosen: namaTokens.length || (rows as any[]).filter((r) => (r.nama || "").trim()).length,
-    nidn: nidnTokens.length || (rows as any[]).filter((r) => (r.nidn || "").trim()).length,
+    dosen: namaTokens.length || rows.filter((r) => (r.nama || "").trim()).length,
+    nidn: nidnTokens.length || rows.filter((r) => (r.nidn || "").trim()).length,
     namaMhs: namaTokens.length,
     nim: nimTokens.length,
   };

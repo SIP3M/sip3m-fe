@@ -1,13 +1,8 @@
 import { useEffect, useState } from "react";
 import {
-  Award,
   CheckCircle2,
-  FileText,
-  GraduationCap,
   Loader2,
   Medal,
-  ShieldCheck,
-  Star,
 } from "lucide-react";
 import {
   PolarAngleAxis,
@@ -55,7 +50,7 @@ export default function NilaiEvaluasiMahasiswaPage() {
     );
   }
 
-  const { penilaian, periode, kelompok, bobot_komponen } = data;
+  const { penilaian, periode, kelompok } = data;
 
   const chartData = [
     { subject: "Kehadiran", nilai: penilaian.kehadiran, fullMark: 100 },
@@ -64,14 +59,6 @@ export default function NilaiEvaluasiMahasiswaPage() {
     { subject: "Prog. Kerja", nilai: penilaian.program_kerja, fullMark: 100 },
     { subject: "Laporan", nilai: penilaian.laporan, fullMark: 100 },
     { subject: "Sikap", nilai: penilaian.sikap, fullMark: 100 },
-  ];
-
-  const detailsTable = [
-    { komponen: "Kehadiran", bobot: "20%", nilai: penilaian.kehadiran },
-    { komponen: "Logbook", bobot: "20%", nilai: penilaian.logbook },
-    { komponen: "Program Kerja", bobot: "25%", nilai: penilaian.program_kerja },
-    { komponen: "Laporan", bobot: "25%", nilai: penilaian.laporan },
-    { komponen: "Sikap", bobot: "10%", nilai: penilaian.sikap },
   ];
 
   const isLulus = penilaian.nilai_akhir >= 65;

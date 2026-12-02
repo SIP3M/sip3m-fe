@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import axios from "axios";
 import { useDropzone } from "react-dropzone";
 import {
   Upload,
@@ -11,7 +12,7 @@ import {
   CheckCircle,
 } from "lucide-react";
 import { getPengabdianProjects, uploadMilestoneDocuments } from "../projects/project.api";
-import { PengabdianProject, PengabdianMilestone } from "../projects/project.types";
+import { PengabdianProject } from "../projects/project.types";
 
 type FileItem = {
   file: File;
@@ -82,7 +83,11 @@ export default function Laporan() {
 
   // Skema diambil dari relasi proposal jika tersedia (mengikuti pola project.proposal?.id
   // yang sudah dipakai di ProjectDosen.tsx). Fallback "-" jika field belum ada di response.
-  const skemaLabel = (selectedProject as any)?.proposal?.skema || "-";
+  const proposal = selectedProject?.proposal;
+  const skemaLabel =
+    proposal && "skema" in proposal && typeof proposal.skema === "string"
+      ? proposal.skema
+      : "-";
 
   const getMilestoneStatusLabel = (status: string) => {
     switch (status) {
@@ -156,8 +161,13 @@ export default function Laporan() {
         resetForm();
       }
 
-    } catch (err: any) {
-      alert(err?.response?.data?.message || err.message || "Gagal mengunggah dokumen.");
+    } catch (err: unknown) {
+      const message = axios.isAxiosError<{ message?: string }>(err)
+        ? err.response?.data?.message || err.message
+        : err instanceof Error
+          ? err.message
+          : undefined;
+      alert(message || "Gagal mengunggah dokumen.");
       setFiles((prev) => {
         const newFiles = { ...prev };
         Object.keys(newFiles).forEach((key) => {

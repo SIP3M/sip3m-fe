@@ -44,8 +44,8 @@ import {
   GenderCount,
   KelompokStatusBadge,
   KomposisiBadge,
-  getKkmErrorMessage,
 } from "./kkmKelompok.ui";
+import { getKkmErrorMessage } from "./kkmKelompok.utils";
 
 const STATUS_LABEL: Record<KkmKelompokStatus, string> = {
   AKTIF: "Semua Status",

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
-import { Search, X, CheckCircle, MapPin, Users, Info, AlertCircle, Loader2, User } from "lucide-react";
+import { Search, X, CheckCircle, MapPin, Users, Info, AlertCircle, Loader2 } from "lucide-react";
 import type { KkmDplKelompokItem, KkmDplDosenOption, KkmDplRow } from "./kkmDpl.types";
 import type { KkmPeriod } from "./kkmPeriod.types";
 import { getKkmPeriods } from "./kkmPeriod.api";
@@ -183,12 +183,7 @@ export default function KkmDplAssignModal({ open, onClose, onSuccess, periodeLoc
   const maksNumber = Number(maksKelompok);
   const periodeMaks = periodeSelected?.maks_kelompok_per_dosen ?? null;
 
-  // For edit, existing count contributes to beban
-  const existingCount = preselectedRow?.kelompok?.count ?? 0;
-  const totalAfter = isEdit ? existingCount + selectedKelompok.filter((id) => !kelompokList.find((k) => k.id === id && k.dpl_id === preselectedDosen?.id)).length : selectedKelompok.length;
-  // Simpler: total selected + existing if editing and we show owned as checked, totalAfter = selectedKelompok.length
-  // But if owned already counted, selectedKelompok includes owned. So totalAfterSelected = selectedKelompok.length for edit, but need to consider max.
-  const bebanTotal = isEdit ? selectedKelompok.length : selectedKelompok.length;
+  const bebanTotal = selectedKelompok.length;
   const bebanMaks = Number.isFinite(maksNumber) && maksNumber > 0 ? maksNumber : 0;
 
   const toggleKelompok = (id: number) => {

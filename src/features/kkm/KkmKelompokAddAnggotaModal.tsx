@@ -3,7 +3,7 @@ import { CheckCircle2, Loader2, Search, Users, X } from "lucide-react";
 import { getKkmPeserta } from "./kkmPeserta.api";
 import { addKkmKelompokAnggota } from "./kkmKelompok.api";
 import type { KkmPeserta } from "./kkmPeserta.types";
-import { getKkmErrorMessage } from "./kkmKelompok.ui";
+import { getKkmErrorMessage } from "./kkmKelompok.utils";
 
 interface Props {
   open: boolean;

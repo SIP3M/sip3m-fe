@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, AlertCircle, Loader2 } from 'lucide-react';
 import { searchDosen, Dosen } from '../proposal.api';
 import { debounce } from 'lodash';
@@ -8,6 +8,7 @@ import {
   useDismiss,
   useInteractions,
   autoUpdate,
+  offset,
   flip,
   shift,
 } from '@floating-ui/react';
@@ -31,7 +32,8 @@ export default function DosenAutocomplete({
   const { refs, floatingStyles, context } = useFloating({
     open: isOpen,
     onOpenChange: setIsOpen,
-    middleware: [flip({ padding: 8 }), shift({ padding: 8 })],
+    placement: "bottom-start",
+    middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
 
@@ -40,8 +42,8 @@ export default function DosenAutocomplete({
   const { getFloatingProps } = useInteractions([click, dismiss]);
 
   // Debounced search function
-  const debouncedSearch = useCallback(
-    debounce(async (query: string) => {
+  const debouncedSearch = useMemo(
+    () => debounce(async (query: string) => {
       if (query.length < 2) {
         setSuggestions([]);
         setError(null);
@@ -55,16 +57,21 @@ export default function DosenAutocomplete({
         const response = await searchDosen(query);
         setSuggestions(response.data || []);
         setIsOpen(true);
-      } catch (err: any) {
-        const message = err.message || 'Gagal mencari dosen. Silakan coba lagi.';
+      } catch (err: unknown) {
+        const message =
+          err instanceof Error
+            ? err.message
+            : 'Gagal mencari dosen. Silakan coba lagi.';
         setError(message);
         setSuggestions([]);
       } finally {
         setLoading(false);
       }
     }, 300),
-    []
+    [],
   );
+
+  useEffect(() => () => debouncedSearch.cancel(), [debouncedSearch]);
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value;

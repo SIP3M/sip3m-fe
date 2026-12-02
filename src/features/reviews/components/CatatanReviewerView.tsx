@@ -18,7 +18,7 @@ export type TabKey = "informasi" | "tim" | "dokumen" | "riwayat" | "review";
 
 interface CatatanReviewerViewProps {
   proposal: Proposal;
-  latestReview?: ReviewHistoryItem | any | null;
+  latestReview?: ReviewHistoryItem | null;
   activeTab?: TabKey;
   onTabChange?: (tab: TabKey) => void;
   showTabs?: boolean;

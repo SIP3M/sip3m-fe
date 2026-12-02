@@ -132,7 +132,6 @@ export default function PesertaKKM() {
         if (cancelled) return;
         if (listRes.status === "fulfilled") setPeriodes(listRes.value.data || []);
         if (activeRes.status === "fulfilled") {
-          const activeData = (activeRes.value as unknown as { data?: KkmPeriod | null })?.data ?? (activeRes.value as unknown as KkmPeriod | null);
           // getKkmPeriodActive returns { message, data: KkmPeriod|null } so activeRes.value.data is KkmPeriod|null
           const wrapped = activeRes.value as { data: KkmPeriod | null };
           const activePeriod = wrapped.data;

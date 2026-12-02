@@ -69,6 +69,7 @@ export interface Proposal {
     nidn_nip: string;
   } | null;
   faculty: string;
+  prodi?: string | null;
   skema: string;
   sumber_data_penelitian?: string | null;
   instansi?: string | null;

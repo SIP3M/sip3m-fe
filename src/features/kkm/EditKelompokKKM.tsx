@@ -20,7 +20,7 @@ import { getKkmDplDosen } from "./kkmDpl.api";
 import type { KkmDplDosenOption } from "./kkmDpl.types";
 import type { KkmKelompokDetail } from "./kkmKelompok.types";
 import KkmKelompokAddAnggotaModal from "./KkmKelompokAddAnggotaModal";
-import { getKkmErrorMessage } from "./kkmKelompok.ui";
+import { getKkmErrorMessage } from "./kkmKelompok.utils";
 
 export default function EditKelompokKKM() {
   const { id } = useParams();

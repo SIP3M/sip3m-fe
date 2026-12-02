@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import {
   AlertCircle,
@@ -38,8 +38,8 @@ import {
   FilledProgressBar,
   KelompokStatusBadge,
   KomposisiBadge,
-  getKkmErrorMessage,
 } from "./kkmKelompok.ui";
+import { getKkmErrorMessage } from "./kkmKelompok.utils";
 
 const PIE_COLORS = [
   "#3B82F6",
@@ -89,7 +89,6 @@ export default function DetailKelompokKKM() {
   const { id } = useParams();
   const kelompokId = Number(id);
   const navigate = useNavigate();
-  const location = useLocation();
   const { hasPermission } = usePermission();
   const isAdmin = hasPermission(PERMISSIONS.KKM_KELOMPOK_KELOLA);
 

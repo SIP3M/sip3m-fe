@@ -11,7 +11,7 @@ import {
   type SumberPendanaan,
 } from "./proposal.types";
 import axios from "axios";
-import { normalizeNama, normalizeNidn, normalizeNim, splitList, TIM_DOSEN_MAX, TIM_MHS_MAX, getTimDosenLimitErrors, getTimMhsLimitErrors } from "@/utils/proposal";
+import { normalizeNama, normalizeNidn, splitList, TIM_DOSEN_MAX, TIM_MHS_MAX, getTimDosenLimitErrors, getTimMhsLimitErrors } from "@/utils/proposal";
 
 type SumberPendanaanValue = SumberPendanaan | "Pilih";
 

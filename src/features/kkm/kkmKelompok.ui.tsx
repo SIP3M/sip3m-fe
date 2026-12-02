@@ -1,25 +1,7 @@
 import type { ReactNode } from "react";
-import axios from "axios";
 import { AlertTriangle, CheckCircle2, Clock3 } from "lucide-react";
 import type { KkmKelompokKomposisi, KkmKelompokStatus } from "./kkmKelompok.types";
-
-/** Pesan error BE (axios) — prioritaskan errors[field] pertama, lalu message. */
-export const getKkmErrorMessage = (err: unknown, fallback: string): string => {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as
-      | { message?: string; errors?: Record<string, string[] | string> }
-      | undefined;
-    if (data?.errors) {
-      const first = Object.values(data.errors)[0];
-      if (Array.isArray(first) && first[0]) return first[0];
-      if (typeof first === "string" && first) return first;
-    }
-    if (err.response?.status === 403) return "Akses ditolak. Hanya ADMIN LPPM.";
-    return data?.message || err.message || fallback;
-  }
-  if (err instanceof Error) return err.message;
-  return fallback;
-};
+import { getFilledBarColor, getFilledBarTrack } from "./kkmKelompok.utils";
 
 const STATUS_STYLE: Record<KkmKelompokStatus, { label: string; className: string }> = {
   AKTIF: { label: "Aktif", className: "bg-green-50 text-green-700 border-green-200" },
@@ -77,19 +59,6 @@ export function KomposisiBadge({ komposisi }: { komposisi: KkmKelompokKomposisi 
     </span>
   );
 }
-
-/** Warna progres dari BE: ≥80 hijau, 50–80 kuning, <50 merah. */
-export const getFilledBarColor = (percent: number): string => {
-  if (percent >= 80) return "bg-green-500";
-  if (percent >= 50) return "bg-yellow-500";
-  return "bg-red-500";
-};
-
-export const getFilledBarTrack = (percent: number): string => {
-  if (percent >= 80) return "bg-green-100";
-  if (percent >= 50) return "bg-yellow-100";
-  return "bg-red-100";
-};
 
 export function FilledProgressBar({ percent, className = "" }: { percent: number; className?: string }) {
   const safe = Math.max(0, Math.min(100, Math.round(percent || 0)));

@@ -1,4 +1,5 @@
 import { api } from "@/services/api";
+import axios from "axios";
 import type {
   JabatanKelompokMaster,
   CreateJabatanMasterDTO,
@@ -10,7 +11,7 @@ export const jabatanMasterAPI = {
     try {
       const res = await api.get("/kkm/jabatan-master");
       return res.data.data || [];
-    } catch (err) {
+    } catch {
       throw new Error("Gagal mengambil daftar jabatan");
     }
   },
@@ -19,7 +20,7 @@ export const jabatanMasterAPI = {
     try {
       const res = await api.get(`/kkm/jabatan-master/${id}`);
       return res.data.data;
-    } catch (err) {
+    } catch {
       throw new Error("Gagal mengambil jabatan");
     }
   },
@@ -28,8 +29,12 @@ export const jabatanMasterAPI = {
     try {
       const res = await api.post("/kkm/jabatan-master", payload);
       return res.data.data;
-    } catch (err: any) {
-      throw new Error(err.response?.data?.message || "Gagal membuat jabatan");
+    } catch (err: unknown) {
+      throw new Error(
+        axios.isAxiosError<{ message?: string }>(err)
+          ? err.response?.data?.message || "Gagal membuat jabatan"
+          : "Gagal membuat jabatan",
+      );
     }
   },
 
@@ -40,16 +45,24 @@ export const jabatanMasterAPI = {
     try {
       const res = await api.patch(`/kkm/jabatan-master/${id}`, payload);
       return res.data.data;
-    } catch (err: any) {
-      throw new Error(err.response?.data?.message || "Gagal memperbarui jabatan");
+    } catch (err: unknown) {
+      throw new Error(
+        axios.isAxiosError<{ message?: string }>(err)
+          ? err.response?.data?.message || "Gagal memperbarui jabatan"
+          : "Gagal memperbarui jabatan",
+      );
     }
   },
 
   async delete(id: number): Promise<void> {
     try {
       await api.delete(`/kkm/jabatan-master/${id}`);
-    } catch (err: any) {
-      throw new Error(err.response?.data?.message || "Gagal menghapus jabatan");
+    } catch (err: unknown) {
+      throw new Error(
+        axios.isAxiosError<{ message?: string }>(err)
+          ? err.response?.data?.message || "Gagal menghapus jabatan"
+          : "Gagal menghapus jabatan",
+      );
     }
   },
 };

@@ -27,41 +27,12 @@ import type {
   ReviewDecision,
 } from "@/features/reviews/review.types";
 
-// ─── Score Criteria & Info ───────────────────────────────────────────────────
-const CRITERIA = [
-  {
-    key: "score_perumusan" as const,
-    label: "Perumusan Masalah",
-    weight: "20%",
-    desc: "Kejelasan, urgensi, dan relevansi rumusan masalah penelitian.",
-  },
-  {
-    key: "score_tinjauan" as const,
-    label: "Tinjauan Pustaka",
-    weight: "20%",
-    desc: "Kelengkapan referensi, kemutakhiran pustaka, dan relevansi tinjauan pustaka.",
-  },
-  {
-    key: "score_metode" as const,
-    label: "Metode Penelitian",
-    weight: "25%",
-    desc: "Kesesuaian metode penelitian dengan tujuan dan luaran yang ditargetkan.",
-  },
-  {
-    key: "score_anggaran" as const,
-    label: "Kelayakan Anggaran",
-    weight: "15%",
-    desc: "Kesesuaian anggaran terhadap aktivitas penelitian.",
-  },
-  {
-    key: "score_luaran" as const,
-    label: "Luaran & Kontribusi",
-    weight: "20%",
-    desc: "Target luaran penelitian dan dampak serta kontribusi kepada masyarakat.",
-  },
-] as const;
-
-type ScoreKey = (typeof CRITERIA)[number]["key"];
+type ScoreKey =
+  | "score_perumusan"
+  | "score_tinjauan"
+  | "score_metode"
+  | "score_anggaran"
+  | "score_luaran";
 type Scores = Record<ScoreKey, number>;
 
 const EMPTY_SCORES: Scores = {

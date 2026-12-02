@@ -12,7 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { getKelompokSaya } from "@/features/kkm/kkmKelompok.api";
-import { getKkmErrorMessage } from "@/features/kkm/kkmKelompok.ui";
+import { getKkmErrorMessage } from "@/features/kkm/kkmKelompok.utils";
 import type {
   KelompokSayaData,
   KelompokSayaStatus,

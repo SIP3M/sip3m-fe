@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import axios from "axios";
 import {
   ArrowLeft,
   Check,
@@ -24,6 +25,13 @@ interface PermissionGroup {
   grup: string;
   items: Array<{ kode: string; nama: string; aktif: boolean }>;
 }
+
+const getErrorMessage = (error: unknown, fallback: string) =>
+  axios.isAxiosError<{ message?: string }>(error)
+    ? error.response?.data?.message || fallback
+    : error instanceof Error
+      ? error.message
+      : fallback;
 
 /**
  * Matriks izin satu role — toggle per izin, dikelompokkan per grup.
@@ -62,7 +70,7 @@ export default function RolePermissionDetail({ roleId, onBack, onSaved }: Props)
       })
       .catch((err) => {
         if (!cancelled) {
-          setError(err?.response?.data?.message || "Gagal memuat matriks izin.");
+          setError(getErrorMessage(err, "Gagal memuat matriks izin."));
         }
       })
       .finally(() => {
@@ -119,8 +127,8 @@ export default function RolePermissionDetail({ roleId, onBack, onSaved }: Props)
       setSavedFlash(true);
       setTimeout(() => setSavedFlash(false), 2500);
       onSaved?.();
-    } catch (err: any) {
-      setError(err?.response?.data?.message || "Gagal menyimpan izin role.");
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menyimpan izin role."));
     } finally {
       setSaving(false);
     }
@@ -139,10 +147,8 @@ export default function RolePermissionDetail({ roleId, onBack, onSaved }: Props)
       setPathFlash(true);
       setTimeout(() => setPathFlash(false), 2500);
       onSaved?.();
-    } catch (err: any) {
-      setError(
-        err?.response?.data?.message || "Gagal menyimpan dashboard role.",
-      );
+    } catch (err: unknown) {
+      setError(getErrorMessage(err, "Gagal menyimpan dashboard role."));
     } finally {
       setSavingPath(false);
     }

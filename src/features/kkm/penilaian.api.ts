@@ -2,7 +2,6 @@ import { api } from "@/services/api";
 import type {
   PenilaianBimbinganResponse,
   PenilaianMahasiswaResponse,
-  PesertaPenilaianItem,
 } from "./penilaian.types";
 
 /** Ambil daftar mahasiswa bimbingan DPL beserta nilai KKM */
@@ -21,7 +20,7 @@ export async function upsertPenilaianPeserta(payload: {
   laporan: number;
   sikap: number;
   catatan_dpl?: string | null;
-}): Promise<any> {
+}): Promise<unknown> {
   const res = await api.post("/kkm/dpl/penilaian", payload);
   return res.data;
 }
@@ -38,7 +37,7 @@ export async function bulkUpsertPenilaian(
     sikap: number;
     catatan_dpl?: string | null;
   }>,
-): Promise<any> {
+): Promise<unknown> {
   const res = await api.post("/kkm/dpl/penilaian/bulk", {
     penilaian_list: penilaianList,
   });

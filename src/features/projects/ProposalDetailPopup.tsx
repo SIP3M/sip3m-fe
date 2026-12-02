@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import {
-  AlertCircle,
   AlertTriangle,
   CheckCircle2,
   ChevronLeft,
@@ -20,7 +19,6 @@ import {
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
-  assignProposalReviewersAuto,
   getProposalById,
   submitProposal,
 } from "@/features/proposals/proposal.api";
@@ -269,7 +267,6 @@ export default function ProposalDetailPopup({
 
   const [proposal, setProposal] = useState<Proposal | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [isAssigning, setIsAssigning] = useState(false);
   const [isSubmittingProposal, setIsSubmittingProposal] = useState(false);
   const [feedback, setFeedback] = useState<FeedbackState>(null);
   const [activeTab, setActiveTab] = useState<TabKey>("informasi");
@@ -364,41 +361,7 @@ export default function ProposalDetailPopup({
     }
 
     return items;
-  }, [proposal, latestReview, formatTimelineDate]);
-
-  const handleAutoAssign = async () => {
-    if (!isAdmin) return;
-    if (!proposal) return;
-
-    if (!isSubmitted) {
-      setFeedback({
-        type: "error",
-        message:
-          "Plotting reviewer otomatis hanya tersedia untuk proposal berstatus Submitted.",
-      });
-      return;
-    }
-
-    setIsAssigning(true);
-    setFeedback(null);
-
-    try {
-      const res = await assignProposalReviewersAuto(proposal.id);
-
-      setFeedback({ type: "success", message: res.message });
-      setProposal(res.data);
-    } catch (err: unknown) {
-      setFeedback({
-        type: "error",
-        message: getErrorMessage(
-          err,
-          "Gagal melakukan plotting reviewer otomatis.",
-        ),
-      });
-    } finally {
-      setIsAssigning(false);
-    }
-  };
+  }, [proposal, latestReview]);
 
   const handleEditProposal = () => {
     if (!proposal) return;
@@ -1153,15 +1116,14 @@ export default function ProposalDetailPopup({
             <button
               type="button"
               onClick={() => navigate("/plotting-reviewer")}
-              disabled={isAssigning || !isSubmitted}
+              disabled={!isSubmitted}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
-                isAssigning || !isSubmitted
+                !isSubmitted
                   ? "cursor-not-allowed bg-red-200 text-white"
                   : "bg-red-600 text-white hover:bg-red-700"
               }`}
             >
-              {isAssigning && <Loader2 size={14} className="animate-spin" />}
-              {isAssigning ? "Memproses..." : "Plotting Reviewer"}
+              Plotting Reviewer
             </button>
           )}
         </div>
