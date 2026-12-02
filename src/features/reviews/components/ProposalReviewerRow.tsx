@@ -33,9 +33,11 @@ interface Props {
   onEditReviewer: () => void;
 }
 
-/** Status yang masih boleh menerima plotting reviewer manual. */
+/** Status yang masih boleh menerima plotting terpadu (sama dengan gate backend). */
 const isPlottableStatus = (status: string) =>
-  ["SUBMITTED", "UNDER_REVIEW"].includes(getStatusKey(status || ""));
+  ["SUBMITTED", "ADMIN_REVISION", "ADMIN_VERIFIED"].includes(
+    getStatusKey(status || ""),
+  );
 
 export default function ProposalReviewerRow({
   proposal,
@@ -47,7 +49,9 @@ export default function ProposalReviewerRow({
   onEditReviewer,
 }: Props) {
   const normalizedStatus = getStatusKey(proposal.status || "");
-  const canSelect = normalizedStatus === "ADMIN_VERIFIED";
+  const canSelect = isPlottableStatus(proposal.status);
+  const hasAssignment =
+    Boolean(proposal.assigned_reviewer) || Boolean(proposal.admin_verifier);
 
   return (
     <tr className="hover:bg-gray-50 transition">
@@ -105,14 +109,35 @@ export default function ProposalReviewerRow({
         )}
       </td>
 
+      <td className="px-6 py-4 text-sm">
+        {proposal.admin_verifier ? (
+          <span
+            className="text-gray-700"
+            title={`Verifikator: ${proposal.admin_verifier.name}`}
+          >
+            Ditugaskan:{" "}
+            <span className="font-medium">
+              {proposal.admin_verifier.name}
+            </span>
+            {!proposal.admin_claimed_at && (
+              <span className="text-xs text-gray-400"> (belum mulai)</span>
+            )}
+          </span>
+        ) : (
+          <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-500">
+            Belum ditugaskan — antrean klaim
+          </span>
+        )}
+      </td>
+
       <td className="px-4 py-4 text-center">
         <div className="inline-flex items-center gap-1">
-          {proposal.assigned_reviewer && (
+          {hasAssignment && (
             <button
               type="button"
               onClick={onEditReviewer}
-              aria-label={`Edit penugasan reviewer proposal ${proposal.title}`}
-              title="Edit penugasan reviewer"
+              aria-label={`Edit penugasan proposal ${proposal.title}`}
+              title="Edit penugasan reviewer & verifikator"
               className="inline-flex rounded-lg p-2 text-gray-500 transition hover:bg-amber-50 hover:text-amber-600"
             >
               <Pencil size={18} />

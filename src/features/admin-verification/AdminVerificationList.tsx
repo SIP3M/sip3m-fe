@@ -10,8 +10,6 @@ import {
   type AdminQueueItem,
 } from "./adminVerification.api";
 
-const ITEMS_PER_PAGE = 5;
-
 const statusLabel: Record<string, string> = {
   SUBMITTED: "Menunggu Verifikasi",
   ADMIN_REVISION: "Revisi Administrasi",
@@ -90,26 +88,29 @@ export default function AdminVerificationList() {
   }, [page, debouncedSearch, filter]);
 
   const openDetail = async (row: AdminQueueItem) => {
-    if (row.claimed_by_me || row.admin_verifier_id === null) {
-      if (!row.claimed_by_me) {
-        setClaimingId(row.id);
-        try {
-          await claimAdminVerification(row.id);
-        } catch (err) {
-          setError(getErrorMessage(err, "Gagal mengklaim proposal."));
-          setClaimingId(null);
-          return;
-        } finally {
-          setClaimingId(null);
-        }
-      }
-      navigate(`/reviewer-administrasi-dashboard/antrean/${row.id}`);
+    // Ditugaskan ke verifikator lain → hanya dia yang boleh membuka.
+    if (row.admin_verifier_id !== null && !row.claimed_by_me) {
+      setError(
+        `Proposal ini ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"}. Tunggu hingga selesai atau minta penugasan diubah.`,
+      );
       return;
     }
 
-    setError(
-      `Proposal ini sedang diperiksa oleh ${row.admin_verifier?.name ?? "verifikator lain"}.`,
-    );
+    // Belum pernah diklaim (klaim bebas) ATAU ditugaskan ke saya tapi
+    // belum mulai (admin_claimed_at null) → klaim dulu sebelum masuk.
+    if (!row.admin_claimed_at) {
+      setClaimingId(row.id);
+      try {
+        await claimAdminVerification(row.id);
+      } catch (err) {
+        setError(getErrorMessage(err, "Gagal mengklaim proposal."));
+        return;
+      } finally {
+        setClaimingId(null);
+      }
+    }
+
+    navigate(`/reviewer-administrasi-dashboard/antrean/${row.id}`);
   };
 
   return (
@@ -157,8 +158,8 @@ export default function AdminVerificationList() {
             className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-red-500"
           >
             <option value="all">Semua antrean</option>
-            <option value="unclaimed">Belum diklaim</option>
-            <option value="mine">Diklaim saya</option>
+            <option value="unclaimed">Belum ditugaskan (klaim bebas)</option>
+            <option value="mine">Ditugaskan ke saya</option>
           </select>
         </div>
 
@@ -190,9 +191,12 @@ export default function AdminVerificationList() {
               </tr>
             ) : (
               rows.map((row) => {
-                const isMine = row.claimed_by_me;
-                const claimedByOther =
+                const assignedToOther =
                   !!row.admin_verifier_id && !row.claimed_by_me;
+                const assignedToMeUnstarted =
+                  row.claimed_by_me && !row.admin_claimed_at;
+                const inProgressByMe =
+                  row.claimed_by_me && !!row.admin_claimed_at;
 
                 return (
                   <tr key={row.id} className="border-b last:border-0">
@@ -220,10 +224,19 @@ export default function AdminVerificationList() {
                       </span>
                     </td>
                     <td>
-                      {claimedByOther ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+                      {assignedToOther ? (
+                        <span
+                          className="inline-flex items-center gap-1 text-xs text-gray-500"
+                          title={
+                            row.admin_claimed_at
+                              ? `Sedang dikerjakan ${row.admin_verifier?.name ?? "verifikator lain"}`
+                              : `Ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"}, belum mulai`
+                          }
+                        >
                           <Lock size={13} />
-                          {row.admin_verifier?.name ?? "Diklaim"}
+                          {row.admin_claimed_at
+                            ? `Sedang dikerjakan ${row.admin_verifier?.name ?? "verifikator lain"}`
+                            : `Ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"} (belum mulai)`}
                         </span>
                       ) : (
                         <button
@@ -234,9 +247,11 @@ export default function AdminVerificationList() {
                         >
                           {claimingId === row.id
                             ? "Mengklaim..."
-                            : isMine
+                            : inProgressByMe
                               ? "Lanjutkan pemeriksaan"
-                              : "Klaim & periksa"}
+                              : assignedToMeUnstarted
+                                ? "Mulai pemeriksaan"
+                                : "Klaim & periksa"}
                         </button>
                       )}
                     </td>

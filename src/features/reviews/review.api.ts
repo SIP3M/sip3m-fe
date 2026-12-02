@@ -5,9 +5,12 @@ import type {
   AssignedProposalsResponse,
   EvaluatePayload,
   EvaluateResponse,
+  PlottingPayload,
+  PlottingResponse,
   ReassignReviewerResponse,
   ReviewerCandidatesResponse,
   ReviewHistoryResponse,
+  SetAdminVerifierResponse,
   ProposalStatus,
 } from "./review.types";
 
@@ -86,6 +89,54 @@ export const reassignReviewer = async (
   const res = await api.put<ReassignReviewerResponse>(
     `/proposals/${proposalId}/reviewer`,
     { reviewerId },
+  );
+  return res.data;
+};
+
+/**
+ * PLOTTING TERPADU — satu transaksi menugaskan reviewer ilmiah DAN/ATAU
+ * verifikator administrasi (minimal satu field terisi).
+ * Endpoint: POST /proposals/{id}/plotting
+ * Berlaku di status SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED.
+ */
+export const plotProposal = async (
+  proposalId: number,
+  payload: PlottingPayload,
+): Promise<PlottingResponse> => {
+  assertValidProposalId(proposalId);
+  if (
+    payload.reviewerId === undefined &&
+    payload.adminVerifierId === undefined
+  ) {
+    throw new Error(
+      "Pilih minimal satu penugasan: reviewer atau verifikator administrasi.",
+    );
+  }
+
+  const res = await api.post<PlottingResponse>(
+    `/proposals/${proposalId}/plotting`,
+    payload,
+  );
+  return res.data;
+};
+
+/**
+ * Set / ganti / bersihkan penugasan verifikator administrasi saja
+ * (reviewer tidak disentuh). `verifierId: null` = kembali ke antrean
+ * klaim bebas. Endpoint: PUT /proposals/{id}/admin-verifier
+ */
+export const setAdminVerifier = async (
+  proposalId: number,
+  verifierId: number | null,
+): Promise<SetAdminVerifierResponse> => {
+  assertValidProposalId(proposalId);
+  if (verifierId !== null && (!Number.isInteger(verifierId) || verifierId <= 0)) {
+    throw new Error("ID verifikator tidak valid.");
+  }
+
+  const res = await api.put<SetAdminVerifierResponse>(
+    `/proposals/${proposalId}/admin-verifier`,
+    { verifierId },
   );
   return res.data;
 };

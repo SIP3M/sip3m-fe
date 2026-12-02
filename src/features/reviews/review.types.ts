@@ -214,3 +214,40 @@ export interface ReassignReviewerResponse {
     };
   };
 }
+
+// ─── Plotting terpadu: POST /proposals/{id}/plotting ──────────────────────────
+export interface PlottingPayload {
+  reviewerId?: number;
+  /** number = tugaskan; null = bersihkan; undefined = tidak disentuh. */
+  adminVerifierId?: number | null;
+}
+
+export interface PlottingResponse {
+  message: string;
+  data: {
+    proposalId: number;
+    status: ProposalStatus;
+    reviewer?: {
+      id: number;
+      name: string;
+      faculty: string | null;
+      is_sebidang: boolean;
+    };
+    adminVerifier?: { id: number; name: string } | null;
+  };
+}
+
+// ─── Set verifikator: PUT /proposals/{id}/admin-verifier ──────────────────────
+export interface SetAdminVerifierPayload {
+  /** number = tugaskan/ganti; null = bersihkan (kembali klaim bebas). */
+  verifierId: number | null;
+}
+
+export interface SetAdminVerifierResponse {
+  message: string;
+  data: {
+    proposalId: number;
+    status: ProposalStatus;
+    adminVerifier: { id: number; name: string } | null;
+  };
+}

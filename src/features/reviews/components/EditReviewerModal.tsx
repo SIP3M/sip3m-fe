@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
-import { Loader2, Search, ShieldAlert } from "lucide-react";
+import { Loader2, Search, ShieldAlert, UserRound } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -9,15 +9,34 @@ import {
 } from "@/components/ui/dialog";
 import ConfirmDialog from "@/components/common/ConfirmDialog";
 import type { Proposal } from "@/features/proposals/proposal.types";
-import { getReviewerCandidates, reassignReviewer } from "../review.api";
+import {
+  getReviewerCandidates,
+  reassignReviewer,
+  setAdminVerifier,
+} from "../review.api";
 import type { ReviewerCandidate } from "../review.types";
+import {
+  getActiveAdminVerifiers,
+  type ReviewerOption,
+} from "@/features/users/Users.api";
 
 interface Props {
   open: boolean;
   proposal: Proposal | null;
   onOpenChange: (open: boolean) => void;
-  /** Dipanggil setelah reviewer berhasil diganti — untuk memuat ulang daftar. */
-  onReassigned: (reviewer: { id: number; name: string }) => void;
+  /**
+   * Dipanggil setelah penugasan reviewer berhasil diubah — memuat ulang
+   * daftar. Argumen kedua (bila ada) adalah verifikator administrasi
+   * hasil perubahan; `undefined` bila verifikator tidak disentuh.
+   */
+  onReassigned: (
+    reviewer: { id: number; name: string },
+    adminVerifier?: { id: number; name: string } | null,
+  ) => void;
+  /** Dipanggil bila HANYA verifikator administrasi yang berubah. */
+  onAdminVerifierChanged?: (
+    adminVerifier: { id: number; name: string } | null,
+  ) => void;
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -55,46 +74,73 @@ const getErrorMessage = (err: unknown, fallback: string) => {
 };
 
 /**
- * Modal untuk mengubah (edit) penugasan reviewer pada proposal yang
- * sudah terplot. Menampilkan informasi proposal + reviewer saat ini,
- * lalu memilih reviewer pengganti dari daftar kandidat (endpoint
- * reviewer-candidates tetap melayani proposal yang sudah terplot).
+ * Modal untuk mengubah (edit) penugasan pada proposal — reviewer
+ * ilmiah DAN verifikator administrasi berdampingan. Menampilkan
+ * informasi proposal + penugasan saat ini, lalu memilih pengganti
+ * dari daftar kandidat (endpoint reviewer-candidates tetap melayani
+ * proposal yang sudah terplot).
  */
 export default function EditReviewerModal({
   open,
   proposal,
   onOpenChange,
   onReassigned,
+  onAdminVerifierChanged,
 }: Props) {
   const proposalId = proposal?.id ?? 0;
   const currentReviewerName = proposal?.assigned_reviewer?.name ?? "-";
+  const currentVerifierName = proposal?.admin_verifier?.name ?? null;
   const leadName =
     proposal?.nama_ketua || proposal?.user?.name || "-";
   const statusKey = getStatusKey(proposal?.status ?? "");
 
   const [candidates, setCandidates] = useState<ReviewerCandidate[]>([]);
+  const [verifiers, setVerifiers] = useState<ReviewerOption[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  // "keep" = tidak mengubah verifikator; "clear" = bersihkan (klaim bebas);
+  // number = tugaskan ke orang tersebut.
+  const [verifierAction, setVerifierAction] = useState<
+    "keep" | "clear" | number
+  >("keep");
   const [showConfirm, setShowConfirm] = useState(false);
   const [isAssigning, setIsAssigning] = useState(false);
   const [assignError, setAssignError] = useState<string | null>(null);
+
+  // Reviewer yang SUDAH berhasil diubah di server tapi belum dilaporkan
+  // ke parent (menunggu langkah verifikator selesai). Retry setelah
+  // kegagalan sebagian tidak boleh mengulang PUT reviewer (hindari 409
+  // "reviewer sama"), dan menutup modal setelah kegagalan sebagian tetap
+  // harus me-reload daftar agar baris tidak basi.
+  const appliedReviewerRef = useRef<{ id: number; name: string } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!open || proposalId <= 0 || !proposal) return;
 
     let cancelled = false;
     setSelectedId(null);
+    setVerifierAction("keep");
+    appliedReviewerRef.current = null;
     setAssignError(null);
     setLoadError(null);
     setSearch("");
     setCandidates([]);
+    setVerifiers([]);
 
     setIsLoading(true);
-    getReviewerCandidates(proposalId)
-      .then((res) => {
-        if (!cancelled) setCandidates(res.data.candidates);
+    Promise.all([
+      getReviewerCandidates(proposalId).then((res) => res.data.candidates),
+      getActiveAdminVerifiers(),
+    ])
+      .then(([cands, verifs]) => {
+        if (!cancelled) {
+          setCandidates(cands);
+          setVerifiers(verifs);
+        }
       })
       .catch((err: unknown) => {
         if (!cancelled) {
@@ -127,29 +173,103 @@ export default function EditReviewerModal({
     [candidates, selectedId],
   );
 
+  const verifierChanged = verifierAction !== "keep";
+  const selectedVerifierName = useMemo(() => {
+    if (verifierAction === "keep") return currentVerifierName;
+    if (verifierAction === "clear") return null;
+    return verifiers.find((verifier) => verifier.id === verifierAction)?.name ?? null;
+  }, [verifierAction, verifiers, currentVerifierName]);
+
+  const notifyReviewerApplied = () => {
+    const applied = appliedReviewerRef.current;
+    if (!applied) return;
+    appliedReviewerRef.current = null;
+    onReassigned(applied);
+  };
+
   const handleConfirmReassign = async () => {
-    if (selectedId === null) return;
+    if (selectedId === null && !verifierChanged) return;
 
     setIsAssigning(true);
     setAssignError(null);
+
+    let firstError: string | null = null;
+
+    // Dua perubahan independen → dijalankan berurutan, lalu dilaporkan
+    // ke parent hanya bila keduanya sukses.
+    // Reviewer: PUT /reviewer; verifikator: PUT /admin-verifier.
     try {
-      const res = await reassignReviewer(proposalId, selectedId);
-      setShowConfirm(false);
-      onReassigned({
-        id: res.data.reviewer.id,
-        name: res.data.reviewer.name,
-      });
-    } catch (err: unknown) {
-      setAssignError(getErrorMessage(err, "Gagal mengubah penugasan reviewer."));
-      setShowConfirm(false);
+      if (selectedId !== null && appliedReviewerRef.current?.id !== selectedId) {
+        try {
+          const res = await reassignReviewer(proposalId, selectedId);
+          appliedReviewerRef.current = {
+            id: res.data.reviewer.id,
+            name: res.data.reviewer.name,
+          };
+        } catch (err: unknown) {
+          firstError = getErrorMessage(err, "Gagal mengubah reviewer.");
+        }
+      }
+
+      if (firstError === null && verifierChanged) {
+        try {
+          await setAdminVerifier(
+            proposalId,
+            verifierAction === "clear" ? null : verifierAction,
+          );
+        } catch (err: unknown) {
+          firstError = getErrorMessage(err, "Gagal mengubah verifikator.");
+        }
+      }
     } finally {
       setIsAssigning(false);
+    }
+
+    if (firstError !== null) {
+      // Kegagalan sebagian: laporkan konteksnya, biarkan modal terbuka
+      // agar verifikator bisa dicoba ulang tanpa menyentuh reviewer.
+      setAssignError(
+        appliedReviewerRef.current
+          ? `Reviewer sudah diubah menjadi ${appliedReviewerRef.current.name}, tetapi ${firstError}`
+          : firstError,
+      );
+      setShowConfirm(false);
+      return;
+    }
+
+    setShowConfirm(false);
+    const applied = appliedReviewerRef.current;
+    appliedReviewerRef.current = null;
+    // Nilai verifikator hasil perubahan untuk diperbarui di parent.
+    // undefined = verifikator tidak disentuh ("keep").
+    const newVerifier =
+      verifierAction === "keep"
+        ? undefined
+        : verifierAction === "clear"
+          ? null
+          : {
+              id: verifierAction,
+              name:
+                verifiers.find((verifier) => verifier.id === verifierAction)
+                  ?.name ?? selectedVerifierName ?? "",
+            };
+    if (applied) {
+      // Ada perubahan reviewer (mungkin plus verifikator) → pesan + reload
+      // dari parent.
+      onReassigned(applied, newVerifier);
+    } else {
+      // Hanya verifikator yang berubah — beri tahu parent dengan pesan
+      // yang benar (bukan "reviewer diubah").
+      onAdminVerifierChanged?.(newVerifier ?? null);
     }
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
     if (isAssigning) return;
     if (!nextOpen) {
+      // Tutup setelah kegagalan sebagian: reviewer sudah berubah di
+      // server — parent harus tetap memuat ulang daftar.
+      notifyReviewerApplied();
       setShowConfirm(false);
       setAssignError(null);
     }
@@ -256,6 +376,22 @@ export default function EditReviewerModal({
                   <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-600">
                     Terplot
                   </span>
+                </div>
+                <div className="mt-3 border-t border-gray-100 pt-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[11px] font-medium uppercase tracking-wide text-gray-400">
+                        Verifikator Administrasi saat ini
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-gray-800">
+                        {currentVerifierName ?? (
+                          <span className="font-normal text-gray-500">
+                            Belum ditugaskan — antrean klaim bebas
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -406,6 +542,119 @@ export default function EditReviewerModal({
                 </div>
               </div>
             </section>
+
+            {/* 03 — VERIFIKATOR ADMINISTRASI (opsional) */}
+            <section className="mt-6">
+              <div className="flex items-center gap-3">
+                <span className="text-xs font-bold text-red-500">03</span>
+                <h3 className="text-base font-semibold text-gray-800">
+                  Verifikator Administrasi
+                </h3>
+              </div>
+              <p className="mt-1 text-xs text-gray-500">
+                Opsional — tanpa perubahan, penugasan verifikator tetap seperti
+                sekarang.
+              </p>
+
+              <div className="mt-3 space-y-2">
+                <label
+                  className={`flex items-start gap-3 rounded-xl border p-3 transition ${
+                    verifierAction === "keep"
+                      ? "cursor-pointer border-red-400 bg-red-50"
+                      : "cursor-pointer border-gray-200 bg-white hover:border-red-300"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name={`verifier-action-${proposal.id}`}
+                    checked={verifierAction === "keep"}
+                    disabled={isAssigning}
+                    onChange={() => setVerifierAction("keep")}
+                    className="mt-1 shrink-0"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <span className="text-sm font-medium text-gray-800">
+                      Pertahankan saat ini
+                    </span>
+                    <p className="mt-0.5 text-xs text-gray-500">
+                      {currentVerifierName
+                        ? `Tetap "${currentVerifierName}".`
+                        : "Tetap di antrean klaim bebas."}
+                    </p>
+                  </div>
+                </label>
+
+                {currentVerifierName && (
+                  <label
+                    className={`flex items-start gap-3 rounded-xl border p-3 transition ${
+                      verifierAction === "clear"
+                        ? "cursor-pointer border-red-400 bg-red-50"
+                        : "cursor-pointer border-gray-200 bg-white hover:border-red-300"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={`verifier-action-${proposal.id}`}
+                      checked={verifierAction === "clear"}
+                      disabled={isAssigning}
+                      onChange={() => setVerifierAction("clear")}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <span className="text-sm font-medium text-gray-800">
+                        Tanpa penugasan
+                      </span>
+                      <p className="mt-0.5 text-xs text-gray-500">
+                        Bersihkan penugasan — kembali ke antrean klaim bebas.
+                      </p>
+                    </div>
+                  </label>
+                )}
+
+                {verifiers.map((verifier) => {
+                  const isSelected = verifierAction === verifier.id;
+
+                  return (
+                    <label
+                      key={verifier.id}
+                      className={`flex items-start gap-3 rounded-xl border p-3 transition ${
+                        isSelected
+                          ? "cursor-pointer border-red-400 bg-red-50"
+                          : "cursor-pointer border-gray-200 bg-white hover:border-red-300"
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name={`verifier-action-${proposal.id}`}
+                        checked={isSelected}
+                        disabled={isAssigning}
+                        onChange={() => setVerifierAction(verifier.id)}
+                        className="mt-1 shrink-0"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <UserRound
+                            size={14}
+                            className="shrink-0 text-gray-400"
+                          />
+                          <span className="text-sm font-medium text-gray-800">
+                            {verifier.name}
+                          </span>
+                          {currentVerifierName === verifier.name && (
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-600">
+                              Saat ini
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-gray-500">
+                          {verifier.email}
+                        </p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </section>
           </div>
 
           {/* FOOTER */}
@@ -421,7 +670,11 @@ export default function EditReviewerModal({
             <button
               type="button"
               onClick={() => setShowConfirm(true)}
-              disabled={selectedId === null || isLoading || isAssigning}
+              disabled={
+                (selectedId === null && !verifierChanged) ||
+                isLoading ||
+                isAssigning
+              }
               className="inline-flex items-center justify-center gap-2 rounded-lg bg-red-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-red-600 disabled:cursor-not-allowed disabled:bg-red-300"
             >
               {isAssigning && <Loader2 size={15} className="animate-spin" />}
@@ -434,18 +687,40 @@ export default function EditReviewerModal({
       <ConfirmDialog
         open={showConfirm}
         onOpenChange={setShowConfirm}
-        title="Ubah penugasan reviewer?"
+        title="Ubah penugasan?"
         description={
           <>
-            Reviewer akan diubah dari{" "}
-            <span className="font-medium text-gray-700">
-              {currentReviewerName}
-            </span>{" "}
-            menjadi{" "}
-            <span className="font-medium text-gray-700">
-              {selectedCandidate?.name}
-            </span>
-            . Perubahan ini menggantikan reviewer yang sudah ditugaskan.
+            {selectedId !== null && (
+              <>
+                Reviewer akan diubah dari{" "}
+                <span className="font-medium text-gray-700">
+                  {currentReviewerName}
+                </span>{" "}
+                menjadi{" "}
+                <span className="font-medium text-gray-700">
+                  {selectedCandidate?.name}
+                </span>
+                {verifierChanged ? ", dan " : ". "}
+              </>
+            )}
+            {verifierChanged && (
+              <>
+                verifikator administrasi{" "}
+                {verifierAction === "clear"
+                  ? "akan dibersihkan (kembali ke antrean klaim bebas)"
+                  : `akan diubah menjadi ${
+                      selectedVerifierName ? (
+                        <span className="font-medium text-gray-700">
+                          {selectedVerifierName}
+                        </span>
+                      ) : (
+                        "penugasan baru"
+                      )
+                    }`}
+                {selectedId === null ? "." : ""}
+              </>
+            )}
+            {" "}Perubahan ini berlaku untuk proposal ini saja.
           </>
         }
         confirmLabel="Ya, Simpan Perubahan"
