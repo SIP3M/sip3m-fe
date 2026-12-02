@@ -40,6 +40,7 @@ export default function EditUserPage() {
     email?: string;
     username?: string;
     nidn_nip?: string;
+    nomor_hp?: string;
   }>({});
   const [form, setForm] = useState({
     name: "",
@@ -192,7 +193,12 @@ export default function EditUserPage() {
       [name]: type === "checkbox" ? checked : value,
     }));
 
-    if (name === "email" || name === "username" || name === "nidn_nip") {
+    if (
+      name === "email" ||
+      name === "username" ||
+      name === "nidn_nip" ||
+      name === "nomor_hp"
+    ) {
       setFieldErrors((prev) => ({ ...prev, [name]: undefined }));
     }
 
@@ -212,6 +218,18 @@ export default function EditUserPage() {
     const tanggalTrimmed = form.tanggal_lahir.trim();
     if (tanggalTrimmed && !/^\d{4}-\d{2}-\d{2}$/.test(tanggalTrimmed)) {
       setError("Tanggal lahir harus format YYYY-MM-DD");
+      return;
+    }
+
+    // nomor_hp: sama dengan aturan BE (hanya angka, 10-15 digit).
+    // Kosongkan = tidak diubah (payload kosong tidak dikirim).
+    const nomorHpTrimmed = form.nomor_hp.trim();
+    if (nomorHpTrimmed && !/^\d{10,15}$/.test(nomorHpTrimmed)) {
+      setFieldErrors({
+        nomor_hp: /^\d+$/.test(nomorHpTrimmed)
+          ? "Nomor HP harus 10-15 digit angka."
+          : "Nomor HP hanya boleh berisi angka (tanpa spasi, tanda hubung, atau tanda +).",
+      });
       return;
     }
 
@@ -279,6 +297,7 @@ export default function EditUserPage() {
             email?: string;
             username?: string;
             nidn_nip?: string;
+            nomor_hp?: string;
           } = {};
           responseData.errors.forEach((item) => {
             if (item.field === "email") nextFieldErrors.email = item.message;
@@ -286,6 +305,8 @@ export default function EditUserPage() {
               nextFieldErrors.username = item.message;
             if (item.field === "nidn_nip")
               nextFieldErrors.nidn_nip = item.message;
+            if (item.field === "nomor_hp")
+              nextFieldErrors.nomor_hp = item.message;
           });
           setFieldErrors(nextFieldErrors);
         } else if (err.response?.status === 409) {
@@ -505,6 +526,28 @@ export default function EditUserPage() {
                   Kosongkan jika tidak diketahui — boleh dikosongkan saat edit.
                 </p>
               </div>
+            </div>
+
+            <div>
+              <label className="mb-2 block text-sm font-medium text-gray-700">
+                Nomor HP
+              </label>
+              <Input
+                name="nomor_hp"
+                value={form.nomor_hp}
+                onChange={handleChange}
+                placeholder="081234567890"
+                aria-invalid={Boolean(fieldErrors.nomor_hp)}
+                className="h-11 w-full rounded-xl border border-gray-300 bg-white px-4 text-sm text-gray-900 placeholder:text-gray-400 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-500/20"
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                10-15 digit angka. Kosongkan jika tidak diubah.
+              </p>
+              {fieldErrors.nomor_hp && (
+                <p className="mt-1 text-xs text-red-600">
+                  {fieldErrors.nomor_hp}
+                </p>
+              )}
             </div>
 
             {/* SEMESTER (hanya untuk MAHASISWA) */}
