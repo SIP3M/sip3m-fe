@@ -9,8 +9,8 @@ import {
   useInteractions,
   autoUpdate,
   offset,
-  flip,
   shift,
+  size,
 } from '@floating-ui/react';
 import { createPortal } from 'react-dom';
 
@@ -33,7 +33,16 @@ export default function MahasiswaAutocomplete({
     open: isOpen,
     onOpenChange: setIsOpen,
     placement: "bottom-start",
-    middleware: [offset(4), flip({ padding: 8 }), shift({ padding: 8 })],
+    strategy: "absolute",
+    middleware: [
+      offset(4),
+      shift({ padding: 8, mainAxis: false, crossAxis: true }),
+      size({
+        apply({ rects, elements }) {
+          elements.floating.style.width = `${rects.reference.width}px`;
+        },
+      }),
+    ],
     whileElementsMounted: autoUpdate,
   });
 
@@ -97,9 +106,10 @@ export default function MahasiswaAutocomplete({
   return (
     <>
       <div className="relative w-full">
-        <div ref={refs.setReference} className="relative">
+        <div className="relative">
           <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={16} />
           <input
+            ref={refs.setReference}
             type="text"
             value={input}
             onChange={handleInputChange}
