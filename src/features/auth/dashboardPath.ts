@@ -17,7 +17,6 @@ const PERMISSION_FALLBACK: Array<{ kodes: string[]; path: string }> = [
     kodes: [
       "keuangan.lihat",
       "keuangan.cairkan",
-      "keuangan.setujui",
       "keuangan.export",
     ],
     path: "/keuangan-dashboard",

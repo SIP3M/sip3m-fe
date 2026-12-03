@@ -9,14 +9,9 @@ import {
   Loader2,
   Wallet,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { usePermission } from "@/features/auth/usePermission";
 import { PERMISSIONS } from "@/constant/permissions";
-import {
-  approveProjectFunding,
-  getFinanceProjects,
-  getFinanceSummary,
-} from "./finance.api";
+import { getFinanceProjects, getFinanceSummary } from "./finance.api";
 import { FinanceProjectListItem, FinanceSummary } from "./finance.types";
 import {
   formatCurrency,
@@ -34,27 +29,24 @@ const errorMessage = (error: unknown, fallback: string) =>
 
 export default function KeuanganDashboard() {
   const { hasPermission } = usePermission();
-  const canApprove = hasPermission(PERMISSIONS.KEUANGAN_SETUJUI);
   const canDisburse = hasPermission(PERMISSIONS.KEUANGAN_CAIKAN);
 
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
-  const [pending, setPending] = useState<FinanceProjectListItem[]>([]);
+  const [ready, setReady] = useState<FinanceProjectListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [approvingId, setApprovingId] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setIsLoading(true);
     setError(null);
 
     try {
-      const [summaryRes, pendingRes] = await Promise.all([
+      const [summaryRes, readyRes] = await Promise.all([
         getFinanceSummary(),
-        getFinanceProjects({ status: "MENUNGGU_PERSETUJUAN", limit: 10 }),
+        getFinanceProjects({ status: "DISETUJUI", limit: 10 }),
       ]);
       setSummary(summaryRes.data);
-      setPending(pendingRes.data);
+      setReady(readyRes.data);
     } catch (err) {
       setError(errorMessage(err, "Gagal memuat dashboard keuangan."));
     } finally {
@@ -65,22 +57,6 @@ export default function KeuanganDashboard() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const handleApprove = async (projectId: number) => {
-    setApprovingId(projectId);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const res = await approveProjectFunding(projectId);
-      setSuccess(res.message);
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, "Gagal menyetujui anggaran proyek."));
-    } finally {
-      setApprovingId(null);
-    }
-  };
 
   if (isLoading) {
     return (
@@ -104,11 +80,6 @@ export default function KeuanganDashboard() {
       {error && (
         <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
           {error}
-        </div>
-      )}
-      {success && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-700">
-          {success}
         </div>
       )}
 
@@ -136,13 +107,13 @@ export default function KeuanganDashboard() {
 
         <div className="rounded-xl bg-white p-5 shadow">
           <div className="flex items-center gap-2 text-sm text-gray-500">
-            <Hourglass size={16} /> Menunggu Persetujuan
+            <Hourglass size={16} /> Siap Dicairkan
           </div>
-          <h2 className="mt-2 text-xl font-semibold text-yellow-600">
-            {summary?.menunggu_persetujuan ?? 0} proyek
+          <h2 className="mt-2 text-xl font-semibold text-blue-600">
+            {summary?.disetujui ?? 0} proyek
           </h2>
           <p className="mt-1 text-xs text-gray-400">
-            {summary?.disetujui ?? 0} proyek siap dicairkan
+            {summary?.menunggu_persetujuan ?? 0} proyek menunggu persetujuan
           </p>
         </div>
 
@@ -163,10 +134,11 @@ export default function KeuanganDashboard() {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-4">
           <div>
             <h2 className="font-semibold text-gray-800">
-              Anggaran Menunggu Persetujuan
+              Proyek Siap Dicairkan
             </h2>
             <p className="text-xs text-gray-500">
-              Ketua LPPM menyetujui anggaran sebelum pencairan dapat diinput.
+              Anggaran otomatis disetujui saat proposal di-ACC — tinggal input
+              pencairan.
             </p>
           </div>
           <Link
@@ -177,9 +149,9 @@ export default function KeuanganDashboard() {
           </Link>
         </div>
 
-        {pending.length === 0 ? (
+        {ready.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-gray-400">
-            Tidak ada anggaran yang menunggu persetujuan.
+            Belum ada proyek siap dicairkan.
           </p>
         ) : (
           <div className="overflow-x-auto">
@@ -194,7 +166,7 @@ export default function KeuanganDashboard() {
                 </tr>
               </thead>
               <tbody>
-                {pending.map((item) => (
+                {ready.map((item) => (
                   <tr key={item.id} className="border-t border-gray-100">
                     <td className="px-5 py-4">
                       <p className="font-medium text-gray-800">{item.title}</p>
@@ -220,19 +192,6 @@ export default function KeuanganDashboard() {
                     </td>
                     <td className="px-5 py-4">
                       <div className="flex items-center justify-end gap-2">
-                        {canApprove && (
-                          <Button
-                            onClick={() => void handleApprove(item.id)}
-                            disabled={approvingId === item.id}
-                            className="bg-green-600 text-white hover:bg-green-700"
-                          >
-                            {approvingId === item.id ? (
-                              <Loader2 size={14} className="animate-spin" />
-                            ) : (
-                              "Setujui"
-                            )}
-                          </Button>
-                        )}
                         <Link
                           to={`/keuangan-dashboard/pencairan/${item.id}`}
                           className="text-sm text-gray-600 hover:text-blue-600"

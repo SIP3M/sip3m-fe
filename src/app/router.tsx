@@ -782,7 +782,6 @@ export const router = createBrowserRouter([
         anyOf={[
           PERMISSIONS.KEUANGAN_LIHAT,
           PERMISSIONS.KEUANGAN_CAIKAN,
-          PERMISSIONS.KEUANGAN_SETUJUI,
           PERMISSIONS.KEUANGAN_EXPORT,
         ]}
       >
