@@ -97,7 +97,6 @@ const ROLE_CONFIGS: Record<string, RoleConfig> = {
             { name: "Daftar Proposal", icon: FileText, path: "/proposals" },
             { name: "Plotting Reviewer", icon: UserCheck, path: "/plotting-reviewer" },
             { name: "Monitoring Proyek", icon: Activity, path: "/monitoring-project" },
-            { name: "Keuangan & Hibah", icon: Wallet, path: "/keuangan-dashboard" },
             { name: "Repository Publik", icon: Globe, path: "/repository-publik" },
           ],
         },

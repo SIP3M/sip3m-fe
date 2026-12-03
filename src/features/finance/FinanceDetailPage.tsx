@@ -1,23 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import axios from "axios";
-import {
-  ArrowLeft,
-  CheckCircle2,
-  Clock,
-  FileText,
-  Loader2,
-  Upload,
-} from "lucide-react";
+import { ArrowLeft, FileText, Loader2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { usePermission } from "@/features/auth/usePermission";
 import { PERMISSIONS } from "@/constant/permissions";
-import {
-  approveProjectFunding,
-  disburseProject,
-  getFinanceProjectById,
-} from "./finance.api";
+import { disburseProject, getFinanceProjectById } from "./finance.api";
 import { FinanceProjectDetail } from "./finance.types";
 import {
   formatCurrency,
@@ -41,7 +30,6 @@ export default function FinanceDetailPage() {
   const projectId = Number(id);
 
   const { hasPermission } = usePermission();
-  const canApprove = hasPermission(PERMISSIONS.KEUANGAN_SETUJUI);
   const canDisburse = hasPermission(PERMISSIONS.KEUANGAN_CAIKAN);
 
   const [project, setProject] = useState<FinanceProjectDetail | null>(null);
@@ -50,7 +38,6 @@ export default function FinanceDetailPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("informasi");
 
-  const [isApproving, setIsApproving] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [amount, setAmount] = useState("");
@@ -82,24 +69,6 @@ export default function FinanceDetailPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  const handleApprove = async () => {
-    if (!project) return;
-
-    setIsApproving(true);
-    setError(null);
-    setSuccess(null);
-
-    try {
-      const res = await approveProjectFunding(project.id);
-      setSuccess(res.message);
-      await load();
-    } catch (err) {
-      setError(errorMessage(err, "Gagal menyetujui anggaran proyek."));
-    } finally {
-      setIsApproving(false);
-    }
-  };
 
   const handleDisburse = async () => {
     if (!project) return;
@@ -225,29 +194,6 @@ export default function FinanceDetailPage() {
         </div>
       </div>
 
-      {canApprove && project.disbursement_status === "MENUNGGU_PERSETUJUAN" && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-yellow-200 bg-yellow-50 px-5 py-4">
-          <div className="flex items-center gap-2 text-sm text-yellow-800">
-            <Clock size={16} />
-            Anggaran proyek ini belum disetujui. Setujui agar KEUANGAN dapat
-            menginput pencairan.
-          </div>
-          <Button
-            onClick={() => void handleApprove()}
-            disabled={isApproving}
-            className="bg-green-600 text-white hover:bg-green-700"
-          >
-            {isApproving ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <>
-                <CheckCircle2 size={15} className="mr-1" /> Setujui Anggaran
-              </>
-            )}
-          </Button>
-        </div>
-      )}
-
       <div className="overflow-hidden rounded-xl bg-white shadow">
         <div className="flex border-b text-sm">
           <button
@@ -337,9 +283,11 @@ export default function FinanceDetailPage() {
               <div className="rounded-lg bg-gray-50 px-4 py-3">
                 <p className="text-xs text-gray-400">Status Persetujuan</p>
                 <p className="text-gray-800">
-                  {project.approved_by
-                    ? `Disetujui ${project.approved_by} • ${formatDate(project.disbursement_approved_at)}`
-                    : "Belum disetujui Ketua LPPM"}
+                  {project.disbursement_status === "MENUNGGU_PERSETUJUAN"
+                    ? "Belum disetujui"
+                    : project.approved_by
+                      ? `Disetujui ${project.approved_by} • ${formatDate(project.disbursement_approved_at)}`
+                      : `Disetujui otomatis saat proposal di-ACC${project.disbursement_approved_at ? ` • ${formatDate(project.disbursement_approved_at)}` : ""}`}
                 </p>
               </div>
 
@@ -449,7 +397,7 @@ export default function FinanceDetailPage() {
             ) : (
               <div className="rounded-lg border border-dashed px-4 py-6 text-sm text-gray-500">
                 {project.disbursement_status === "MENUNGGU_PERSETUJUAN"
-                  ? "Pencairan dapat diinput setelah Ketua LPPM menyetujui anggaran."
+                  ? "Anggaran belum disetujui — pencairan belum dapat diinput."
                   : "Anda tidak memiliki izin untuk menginput pencairan dana."}
               </div>
             )}

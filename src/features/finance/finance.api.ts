@@ -42,16 +42,6 @@ export const getFinanceProjectById = async (
   return res.data;
 };
 
-/** KETUA_LPPM: setujui anggaran proyek sebelum pencairan dapat diinput. */
-export const approveProjectFunding = async (
-  projectId: number,
-): Promise<FinanceProjectMutationResponse> => {
-  const res = await api.patch<FinanceProjectMutationResponse>(
-    `/finances/projects/${projectId}/approve`,
-  );
-  return res.data;
-};
-
 /** KEUANGAN: input/edit nominal dana cair + catatan + bukti transfer opsional. */
 export const disburseProject = async (
   projectId: number,
