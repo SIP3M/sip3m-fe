@@ -14,7 +14,6 @@ import {
 import { useNavigate } from "react-router-dom";
 import { getAssignedProposals } from "./review.api";
 import type { AssignedProposal, ProposalStatus } from "./review.types";
-import { getKetuaNama, getKetuaNidn, isKetuaDiffFromUploader } from "@/utils/proposal";
 import {
   Table,
   TableBody,
@@ -43,6 +42,11 @@ const STATUS_CONFIG: Record<
     label: "Terverifikasi",
     bg: "bg-indigo-100",
     text: "text-indigo-700",
+  },
+  ADMIN_REVISION: {
+    label: "Revisi Administrasi",
+    bg: "bg-amber-100",
+    text: "text-amber-700",
   },
   REVISION: { label: "Revision", bg: "bg-orange-100", text: "text-orange-700" },
   REVIEW_DONE: {
@@ -94,43 +98,6 @@ const FILTER_OPTIONS: { label: string; value: ProposalStatus | "ALL" }[] = [
   { label: "Rejected", value: "REJECTED" },
 ];
 
-const ALL_ASSIGNED_STATUSES: ProposalStatus[] = [
-  "UNDER_REVIEW",
-  "REVISION",
-  "REVIEW_DONE",
-  "ACCEPTED",
-  "REJECTED",
-];
-
-const LOCAL_PAGE_SIZE = 5;
-
-const sortByAssignedAtDesc = (items: AssignedProposal[]) =>
-  [...items].sort(
-    (a, b) =>
-      new Date(b.assigned_at).getTime() - new Date(a.assigned_at).getTime(),
-  );
-
-const fetchAssignedProposalsByStatus = async (
-  status: ProposalStatus,
-  search?: string,
-) => {
-  const first = await getAssignedProposals({ page: 1, search, status });
-  const all = [...first.data];
-
-  if (first.meta.totalPages > 1) {
-    const requests: ReturnType<typeof getAssignedProposals>[] = [];
-
-    for (let p = 2; p <= first.meta.totalPages; p++) {
-      requests.push(getAssignedProposals({ page: p, search, status }));
-    }
-
-    const rest = await Promise.all(requests);
-    rest.forEach((res) => all.push(...res.data));
-  }
-
-  return all;
-};
-
 export default function ReviewListReviewer() {
   const navigate = useNavigate();
 
@@ -168,36 +135,16 @@ export default function ReviewListReviewer() {
     try {
       const searchParam = debouncedSearch || undefined;
 
-      if (statusFilter === "ALL") {
-        const results = await Promise.all(
-          ALL_ASSIGNED_STATUSES.map((status) =>
-            fetchAssignedProposalsByStatus(status, searchParam),
-          ),
-        );
-
-        const merged = sortByAssignedAtDesc(results.flat());
-        const totalData = merged.length;
-        const totalPages = Math.max(1, Math.ceil(totalData / LOCAL_PAGE_SIZE));
-        const safePage = Math.min(page, totalPages);
-        const start = (safePage - 1) * LOCAL_PAGE_SIZE;
-        const paged = merged.slice(start, start + LOCAL_PAGE_SIZE);
-
-        setProposals(paged);
-        setMeta({
-          totalData,
-          totalPages,
-          currentPage: safePage,
-          limit: LOCAL_PAGE_SIZE,
-        });
-      } else {
-        const res = await getAssignedProposals({
-          page,
-          search: searchParam,
-          status: statusFilter,
-        });
-        setProposals(res.data);
-        setMeta(res.meta);
-      }
+      // "Semua Status" = tanpa filter status — BE mengembalikan semua
+      // proposal yang menunggu tindakan reviewer (sisi review PENDING/
+      // REVISION, non-terminal). Paginasi sepenuhnya di sisi server.
+      const res = await getAssignedProposals({
+        page,
+        search: searchParam,
+        ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+      });
+      setProposals(res.data);
+      setMeta(res.meta);
     } catch (err: unknown) {
       const msg =
         err instanceof Error
@@ -290,7 +237,7 @@ export default function ReviewListReviewer() {
           <input
             type="text"
             id="search-proposal"
-            placeholder="Cari judul, skema, fakultas, nama peneliti, NIDN..."
+            placeholder="Cari judul atau skema..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full px-2 py-2 bg-transparent outline-none text-sm"
@@ -362,8 +309,7 @@ export default function ReviewListReviewer() {
               <TableRow className="bg-gray-50 hover:bg-gray-50">
                 <TableHead className="w-10">#</TableHead>
                 <TableHead>Judul Proposal</TableHead>
-                <TableHead>Peneliti</TableHead>
-                <TableHead>Skema / Fakultas</TableHead>
+                <TableHead>Skema</TableHead>
                 <TableHead>Ditugaskan</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-center">Aksi</TableHead>
@@ -392,31 +338,12 @@ export default function ReviewListReviewer() {
                       </p>
                     </TableCell>
 
-                    {/* Researcher — Opsi B: nama_ketua ?? user.name */}
-                    <TableCell>
-                      <p
-                        className="text-gray-700 max-w-[140px] truncate"
-                        title={isKetuaDiffFromUploader(item) ? `Pengusul akun: ${item.user.name}` : getKetuaNama(item)}
-                      >
-                        {getKetuaNama(item)}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {getKetuaNidn(item)}
-                      </p>
-                      {isKetuaDiffFromUploader(item) && (
-                        <p className="text-[10px] text-gray-400 truncate max-w-[140px]" title={item.user.name}>
-                          Pengusul: {item.user.name}
-                        </p>
-                      )}
-                    </TableCell>
-
-                    {/* Skema / Fakultas */}
+                    {/* Buta identitas: kolom Peneliti/Fakultas disembunyikan
+                        untuk reviewer internal — hanya judul, skema, dan
+                        dokumen yang tampil. */}
                     <TableCell>
                       <p className="text-xs text-gray-700 max-w-[140px] truncate">
                         {item.skema}
-                      </p>
-                      <p className="text-xs text-gray-400 max-w-[140px] truncate">
-                        {item.faculty}
                       </p>
                     </TableCell>
 
@@ -445,8 +372,10 @@ export default function ReviewListReviewer() {
                           </a>
                         )}
 
-                        {item.status !== "ACCEPTED" &&
-                          item.status !== "REVIEW_DONE" && (
+                        {/* Review hanya bisa dibuka selama keputusan reviewer
+                            belum final (review_side APPROVED/REJECTED). */}
+                        {item.review_side !== "APPROVED" &&
+                          item.review_side !== "REJECTED" && (
                           <button
                             id={`btn-review-${item.id}`}
                             onClick={() =>

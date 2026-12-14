@@ -592,20 +592,10 @@ export default function ReviewDetailPage() {
                   </span>
                 </div>
 
-                {/* Metadata Grid */}
+                {/* Metadata Grid — buta identitas: identitas ketua/fakultas/
+                    prodi disembunyikan dari reviewer internal; hanya metadata
+                    ilmiah (anggaran, tanggal, nomor) yang tampil. */}
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-y-4 gap-x-6 bg-gray-50/70 border border-gray-100 rounded-xl p-4 text-xs">
-                  <div>
-                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Ketua Peneliti</span>
-                    <span className="font-bold text-gray-800 text-sm">{proposal.user.name}</span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Fakultas</span>
-                    <span className="font-semibold text-gray-700 text-sm">{proposal.faculty}</span>
-                  </div>
-                  <div>
-                    <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Program Studi</span>
-                    <span className="font-semibold text-gray-700 text-sm">{proposal.faculty}</span>
-                  </div>
                   <div>
                     <span className="block text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-0.5">Anggaran</span>
                     <span className="font-bold text-gray-800 text-sm">{formatCurrency(proposal.funding_request_amount)}</span>

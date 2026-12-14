@@ -52,6 +52,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import DosenAutocomplete from "./components/DosenAutocomplete";
 import MahasiswaAutocomplete from "./components/MahasiswaAutocomplete";
+import SideTracks from "./components/SideTracks";
 import { Card, CardContent } from "@/components/ui/card";
 import { getUsers } from "@/features/users/Users.api";
 import { getReferensiAktif } from "@/features/master/referensi.api";
@@ -2083,6 +2084,13 @@ export default function ProposalDosen() {
                         >
                           {getStatusLabel(proposal.status)}
                         </span>
+                        {/* Dua track keputusan independen (review paralel) */}
+                        <div className="mt-1.5">
+                          <SideTracks
+                            adminSide={proposal.admin_side}
+                            reviewSide={proposal.review_side}
+                          />
+                        </div>
                       </td>
 
                       <td>

@@ -1,7 +1,14 @@
+// ─── Review paralel: dua sisi keputusan independen ───────────────────────────
+// Diimpor dari proposal.types agar satu sumber definisi.
+import type { AdminSide, ReviewSide } from "../proposals/proposal.types";
+
+export type { AdminSide, ReviewSide };
+
 // ─── Proposal Status ─────────────────────────────────────────────────────────
 export type ProposalStatus =
   | "DRAFT"
   | "SUBMITTED"
+  | "ADMIN_REVISION"
   | "ADMIN_VERIFIED"
   | "UNDER_REVIEW"
   | "REVISION"
@@ -15,21 +22,26 @@ export type ProposalStatus =
 export type ReviewDecision = "REVIEW_DONE" | "REJECTED" | "REVISION";
 
 // ─── Assigned Proposal (GET /proposals/assigned) ─────────────────────────────
+// Buta identitas: untuk reviewer internal (REVIEWER/REVIEWER_EKSTERNAL) BE
+// memask field identitas menjadi null — user, faculty, lead_researcher_id
+// bisa kosong. Sisi admin_side/review_side = track keputusan paralel.
 export interface AssignedProposal {
   id: number;
   title: string;
-  lead_researcher_id: number;
+  lead_researcher_id: number | null;
   // Opsi B: ketua eksplisit per Peran, nullable untuk proposal lama
   nama_ketua?: string | null;
   nidn_ketua?: string | null;
   user: {
-    name: string;
-    nidn_nip: string;
-  };
-  faculty: string;
+    name: string | null;
+    nidn_nip: string | null;
+  } | null;
+  faculty: string | null;
   skema: string;
   funding_request_amount: number;
   status: ProposalStatus;
+  admin_side?: AdminSide;
+  review_side?: ReviewSide;
   abstrak?: string | null;
   proposal_file_path: string | null;
   rab_file_path: string | null;

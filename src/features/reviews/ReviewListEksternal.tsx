@@ -12,7 +12,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { getAssignedProposals } from "./review.api";
 import type { AssignedProposal, ProposalStatus } from "./review.types";
-import { getKetuaNama, getKetuaNidn, isKetuaDiffFromUploader } from "@/utils/proposal";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const formatCurrency = (n: number) =>
@@ -31,6 +30,9 @@ const formatDate = (iso: string) =>
 
 const STATUS_CONFIG: Record<string, { label: string; bg: string; text: string }> = {
   UNDER_REVIEW: { label: "Sedang Direview", bg: "bg-blue-100",   text: "text-blue-700" },
+  SUBMITTED:    { label: "Submitted",        bg: "bg-yellow-100", text: "text-yellow-700" },
+  ADMIN_VERIFIED: { label: "Terverifikasi",  bg: "bg-indigo-100", text: "text-indigo-700" },
+  ADMIN_REVISION: { label: "Revisi Administrasi", bg: "bg-amber-100", text: "text-amber-700" },
   REVISION:     { label: "Revisi",          bg: "bg-orange-100", text: "text-orange-700" },
   REVIEW_DONE:  { label: "Menunggu Keputusan", bg: "bg-indigo-100", text: "text-indigo-700" },
   ACCEPTED:     { label: "Diterima",        bg: "bg-green-100",  text: "text-green-700" },
@@ -155,7 +157,7 @@ export default function ReviewListEksternal() {
           <input
             type="text"
             id="eksternal-search"
-            placeholder="Cari judul, skema, fakultas, nama peneliti..."
+            placeholder="Cari judul atau skema..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full px-2 py-2 bg-transparent outline-none text-sm"
@@ -184,11 +186,10 @@ export default function ReviewListEksternal() {
 
       {/* ── TABLE ── */}
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
-        <div className="grid grid-cols-[2rem_3fr_2fr_1.5fr_1.5fr_1fr_auto] gap-3 text-xs font-medium text-gray-400 uppercase tracking-wide px-5 py-3 border-b bg-gray-50">
+        <div className="grid grid-cols-[2rem_3fr_1.5fr_1.5fr_1fr_auto] gap-3 text-xs font-medium text-gray-400 uppercase tracking-wide px-5 py-3 border-b bg-gray-50">
           <p>#</p>
           <p>Judul Proposal</p>
-          <p>Peneliti</p>
-          <p>Skema / Fakultas</p>
+          <p>Skema</p>
           <p>Ditugaskan</p>
           <p>Status</p>
           <p className="text-center">Aksi</p>
@@ -221,7 +222,7 @@ export default function ReviewListEksternal() {
           return (
             <div
               key={item.id}
-              className="grid grid-cols-[2rem_3fr_2fr_1.5fr_1.5fr_1fr_auto] gap-3 px-5 py-4 text-sm items-center border-b last:border-0 hover:bg-gray-50 transition-colors"
+              className="grid grid-cols-[2rem_3fr_1.5fr_1.5fr_1fr_auto] gap-3 px-5 py-4 text-sm items-center border-b last:border-0 hover:bg-gray-50 transition-colors"
             >
               <p className="text-gray-400 text-xs">{rowNum}</p>
 
@@ -234,17 +235,10 @@ export default function ReviewListEksternal() {
                 </p>
               </div>
 
-              <div className="min-w-0">
-                <p className="text-gray-700 truncate" title={isKetuaDiffFromUploader(item) ? `Pengusul akun: ${item.user.name}` : getKetuaNama(item)}>{getKetuaNama(item)}</p>
-                <p className="text-xs text-gray-400">{getKetuaNidn(item)}</p>
-                {isKetuaDiffFromUploader(item) && (
-                  <p className="text-[11px] text-gray-400 truncate" title={item.user.name}>Pengusul: {item.user.name}</p>
-                )}
-              </div>
-
+              {/* Buta identitas: kolom Peneliti/Fakultas disembunyikan untuk
+                  reviewer eksternal — hanya judul, skema, dan dokumen. */}
               <div className="min-w-0">
                 <p className="text-xs text-gray-700 truncate">{item.skema}</p>
-                <p className="text-xs text-gray-400 truncate">{item.faculty}</p>
               </div>
 
               <p className="text-gray-500 text-xs">{formatDate(item.assigned_at)}</p>

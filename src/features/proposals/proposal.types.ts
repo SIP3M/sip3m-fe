@@ -57,6 +57,16 @@ export type ProposalStatus =
   | "REJECTED"
   | "ACCEPTED";
 
+// ─── Review paralel: dua sisi keputusan independen ───────────────────────────
+// `status` adalah agregat turunan dari kombinasi kedua sisi ini (BE
+// resolveProposalStatus). Dipakai untuk menampilkan dua track progress.
+
+/** Sisi verifikasi administrasi. */
+export type AdminSide = "PENDING" | "NEEDS_RESUBMIT" | "LOLOS";
+
+/** Sisi review ilmiah (reviewer internal/eksternal). */
+export type ReviewSide = "PENDING" | "REVISION" | "APPROVED" | "REJECTED";
+
 export interface Proposal {
   id: number;
   title: string;
@@ -84,6 +94,10 @@ export interface Proposal {
   nim_anggota?: string | null;
   funding_request_amount: number;
   status: ProposalStatus;
+  /** Track verifikasi administrasi (review paralel). */
+  admin_side?: AdminSide;
+  /** Track review ilmiah (review paralel). */
+  review_side?: ReviewSide;
   proposal_file_path: string | null;
   rab_file_path: string | null;
   file_info?: {

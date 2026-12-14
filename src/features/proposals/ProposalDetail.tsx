@@ -24,6 +24,7 @@ import {
   updateProposalStatus,
 } from "./proposal.api";
 import { Proposal } from "./proposal.types";
+import SideTracks from "./components/SideTracks";
 import { usePermission } from "@/features/auth/usePermission";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { revokeAdminVerification } from "@/features/admin-verification/adminVerification.api";
@@ -638,6 +639,11 @@ export default function ProposalDetail() {
               {getStatusLabel(proposal.status).toUpperCase()}
             </span>
             <span className="text-xs text-gray-400">{proposalCode}</span>
+            {/* Dua track keputusan independen (review paralel) */}
+            <SideTracks
+              adminSide={proposal.admin_side}
+              reviewSide={proposal.review_side}
+            />
           </div>
 
           <div className="flex flex-wrap gap-2">
