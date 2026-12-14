@@ -16,7 +16,6 @@ import type {
   ReviewHistoryItem,
   ProposalStatus,
 } from "./review.types";
-import { getKetuaNama, getKetuaNidn, isKetuaDiffFromUploader } from "@/utils/proposal";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const formatDate = (iso: string) =>
@@ -41,6 +40,11 @@ const STATUS_LABELS: Record<
     bg: "bg-indigo-100",
     text: "text-indigo-700",
   },
+  ADMIN_REVISION: {
+    label: "Revisi Administrasi",
+    bg: "bg-amber-100",
+    text: "text-amber-700",
+  },
   ACCEPTED: { label: "Accepted", bg: "bg-green-100", text: "text-green-700" },
   REJECTED: { label: "Rejected", bg: "bg-red-100", text: "text-red-700" },
   REVISION: { label: "Revision", bg: "bg-yellow-100", text: "text-yellow-700" },
@@ -56,8 +60,14 @@ const STATUS_LABELS: Record<
   },
 };
 
+// Semua status non-DRAFT: riwayat = seluruh tugas reviewer, termasuk
+// proposal yang sudah dinilai tapi masih menunggu verifikasi administrasi
+// (status SUBMITTED/ADMIN_REVISION pada review paralel).
 const ALL_ASSIGNED_STATUSES: ProposalStatus[] = [
+  "SUBMITTED",
+  "ADMIN_REVISION",
   "ADMIN_VERIFIED",
+  "UNDER_REVIEW",
   "REVISION",
   "REVIEW_DONE",
   "ACCEPTED",
@@ -142,12 +152,8 @@ function ReviewDetailModal({
           <div className="flex justify-between items-start">
             <div>
               <h2 className="font-semibold text-gray-800">{proposal.title}</h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {getKetuaNama(proposal)} &bull; {proposal.faculty}
-              </p>
-              {isKetuaDiffFromUploader(proposal) && (
-                <p className="text-[11px] text-gray-400">Pengusul akun: {proposal.user.name}</p>
-              )}
+              {/* Buta identitas: nama/fakultas peneliti disembunyikan dari
+                  reviewer internal — hanya judul yang tampil. */}
             </div>
             <button
               id="btn-close-modal"
@@ -394,7 +400,7 @@ export default function HistoryReview() {
             <input
               type="text"
               id="history-search"
-              placeholder="Cari judul proposal, peneliti..."
+              placeholder="Cari judul proposal atau skema..."
               className="outline-none w-full text-sm"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -458,9 +464,8 @@ export default function HistoryReview() {
                   <th className="px-5 py-3 text-xs font-medium uppercase tracking-wide">
                     Judul Proposal
                   </th>
-                  <th className="px-5 py-3 text-xs font-medium uppercase tracking-wide">
-                    Peneliti
-                  </th>
+                  {/* Buta identitas: kolom Peneliti disembunyikan dari
+                      reviewer internal. */}
                   <th className="px-5 py-3 text-xs font-medium uppercase tracking-wide">
                     Skema
                   </th>
@@ -492,18 +497,6 @@ export default function HistoryReview() {
                       >
                         {item.title}
                       </p>
-                    </td>
-
-                    <td className="px-5 py-4">
-                      <p className="text-gray-600" title={isKetuaDiffFromUploader(item) ? `Pengusul akun: ${item.user.name}` : getKetuaNama(item)}>
-                        {getKetuaNama(item)}
-                      </p>
-                      <p className="text-xs text-gray-400">
-                        {getKetuaNidn(item)}
-                      </p>
-                      {isKetuaDiffFromUploader(item) && (
-                        <p className="text-[11px] text-gray-400 truncate max-w-[160px]" title={item.user.name}>Pengusul: {item.user.name}</p>
-                      )}
                     </td>
 
                     <td className="px-5 py-4 text-gray-500 text-xs">

@@ -13,6 +13,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/auth.store";
 import { getProposalById } from "@/features/proposals/proposal.api";
 import type { Proposal } from "@/features/proposals/proposal.types";
+import SideTracks from "@/features/proposals/components/SideTracks";
 import {
   claimAdminVerification,
   getAdminVerificationChecklist,
@@ -30,6 +31,9 @@ const statusLabel: Record<string, string> = {
   ADMIN_REVISION: "Revisi Administrasi",
   ADMIN_VERIFIED: "Lolos Administrasi",
   UNDER_REVIEW: "Dalam Review",
+  REVISION: "Revisi Reviewer",
+  REVIEW_DONE: "Menunggu Keputusan",
+  ACCEPTED: "Diterima",
   REJECTED: "Ditolak",
 };
 
@@ -38,13 +42,18 @@ const statusClass: Record<string, string> = {
   ADMIN_REVISION: "bg-red-100 text-red-700",
   ADMIN_VERIFIED: "bg-emerald-100 text-emerald-700",
   UNDER_REVIEW: "bg-blue-100 text-blue-700",
+  REVISION: "bg-orange-100 text-orange-700",
+  REVIEW_DONE: "bg-indigo-100 text-indigo-700",
+  ACCEPTED: "bg-emerald-100 text-emerald-700",
   REJECTED: "bg-red-100 text-red-700",
 };
 
 const decisionLabel: Record<string, string> = {
   LOLOS: "Lolos Administrasi",
   REVISI: "Minta Revisi",
-  TOLAK: "Ditolak",
+  // TOLAK bukan terminal — proposal dikembalikan untuk diperbaiki dan
+  // disubmit ulang oleh pengusul (lihat handleDecision).
+  TOLAK: "Ditolak (Perlu Perbaikan)",
   TARIK_KEMBALI: "Ditarik Kembali",
 };
 
@@ -94,8 +103,19 @@ export default function AdminVerificationDetail() {
   const [feedback, setFeedback] = useState<Feedback>(null);
 
   const status = proposal?.status ?? "";
-  const isQueueStatus = status === "SUBMITTED" || status === "ADMIN_REVISION";
-  const isVerified = status === "ADMIN_VERIFIED";
+  // Review paralel: antrean berbasis SISI administrasi — selama sisi belum
+  // LOLOS dan proposal non-terminal, verifikator boleh memeriksa (termasuk
+  // saat review ilmiah sedang berjalan paralel).
+  const isQueueStatus =
+    !!proposal &&
+    status !== "DRAFT" &&
+    status !== "ACCEPTED" &&
+    status !== "REJECTED" &&
+    proposal.admin_side !== "LOLOS";
+  // Sisi administrasi sudah final — berlaku lintas status (REVISION,
+  // UNDER_REVIEW, REVIEW_DONE, …).
+  const isVerified = proposal?.admin_side === "LOLOS";
+  const isTerminal = status === "ACCEPTED" || status === "REJECTED";
   const claimedByMe = proposal?.admin_verifier_id === user?.id;
   const claimedByOther =
     !!proposal?.admin_verifier_id && proposal.admin_verifier_id !== user?.id;
@@ -201,7 +221,7 @@ export default function AdminVerificationDetail() {
     if (
       keputusan === "TOLAK" &&
       !window.confirm(
-        "Tolak proposal ini? Pengusul akan menerima notifikasi penolakan beserta alasan Anda.",
+        "Tolak proposal ini? Proposal akan dikembalikan kepada pengusul untuk diperbaiki dan disubmit ulang — bukan penolakan permanen. Pengusul menerima notifikasi beserta alasan Anda.",
       )
     ) {
       return;
@@ -365,9 +385,17 @@ export default function AdminVerificationDetail() {
               </span>
             </div>
 
-            <h2 className="mb-5 text-lg font-bold text-gray-900">
+            <h2 className="mb-3 text-lg font-bold text-gray-900">
               {proposal.title}
             </h2>
+
+            {/* Dua track keputusan independen (review paralel) */}
+            <div className="mb-5">
+              <SideTracks
+                adminSide={proposal.admin_side}
+                reviewSide={proposal.review_side}
+              />
+            </div>
 
             <div className="grid grid-cols-2 gap-5 border-t border-gray-100 pt-5 text-sm">
               <div>
@@ -593,7 +621,7 @@ export default function AdminVerificationDetail() {
                 disabled={isSubmitting}
                 className="flex w-full items-center justify-center gap-2 rounded-lg border border-red-200 py-2.5 text-sm font-medium text-red-600 hover:bg-red-50 disabled:opacity-60"
               >
-                Tolak Proposal
+                Tolak &amp; Minta Perbaikan
               </button>
 
               {claimedByMe && (
@@ -616,7 +644,7 @@ export default function AdminVerificationDetail() {
             </div>
           )}
 
-          {isVerified && roleName === "KETUA_LPPM" && (
+          {isVerified && roleName === "KETUA_LPPM" && !isTerminal && (
             <button
               type="button"
               onClick={() => void handleRevoke()}
