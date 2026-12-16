@@ -5,10 +5,14 @@ import type { AdminSide, ReviewSide } from "../proposal.types";
 // agregat turunan dari kombinasi keduanya. Chip ini menampilkan tiap sisi
 // secara terpisah agar terlihat mana yang sudah final dan mana yang masih
 // menunggu.
+//
+// Chip yang menandakan "perlu perbaikan" bisa diklik → memunculkan popup
+// catatan perbaikan (lihat RevisionModal) agar dosen tahu persis apa yang
+// kurang tanpa membuka halaman detail.
 
 const ADMIN_SIDE_CONFIG: Record<
   AdminSide,
-  { label: string; className: string }
+  { label: string; className: string; clickable?: boolean }
 > = {
   PENDING: {
     label: "Administrasi: Menunggu",
@@ -16,7 +20,9 @@ const ADMIN_SIDE_CONFIG: Record<
   },
   NEEDS_RESUBMIT: {
     label: "Administrasi: Perlu Perbaikan",
-    className: "bg-amber-100 text-amber-700 border-amber-200",
+    className:
+      "bg-amber-100 text-amber-700 border-amber-200 hover:bg-amber-200",
+    clickable: true,
   },
   LOLOS: {
     label: "Administrasi: Lolos",
@@ -26,7 +32,7 @@ const ADMIN_SIDE_CONFIG: Record<
 
 const REVIEW_SIDE_CONFIG: Record<
   ReviewSide,
-  { label: string; className: string }
+  { label: string; className: string; clickable?: boolean }
 > = {
   PENDING: {
     label: "Review: Menunggu",
@@ -34,7 +40,8 @@ const REVIEW_SIDE_CONFIG: Record<
   },
   REVISION: {
     label: "Review: Revisi",
-    className: "bg-orange-100 text-orange-700 border-orange-200",
+    className: "bg-orange-100 text-orange-700 border-orange-200 hover:bg-orange-200",
+    clickable: true,
   },
   APPROVED: {
     label: "Review: Layak Didanai",
@@ -49,11 +56,51 @@ const REVIEW_SIDE_CONFIG: Record<
 export default function SideTracks({
   adminSide,
   reviewSide,
+  onAdminClick,
+  onReviewClick,
 }: {
   adminSide?: AdminSide;
   reviewSide?: ReviewSide;
+  /** Dipanggil saat chip "Administrasi: Perlu Perbaikan" diklik. */
+  onAdminClick?: () => void;
+  /** Dipanggil saat chip "Review: Revisi" diklik. */
+  onReviewClick?: () => void;
 }) {
   if (!adminSide && !reviewSide) return null;
+
+  const renderChip = (
+    key: string,
+    config: { label: string; className: string; clickable?: boolean },
+    onClick?: () => void,
+  ) => {
+    const clickable = Boolean(config.clickable && onClick);
+
+    return (
+      <span
+        key={key}
+        role={clickable ? "button" : undefined}
+        tabIndex={clickable ? 0 : undefined}
+        aria-label={clickable ? "Lihat catatan perbaikan" : undefined}
+        title={clickable ? "Klik untuk melihat catatan perbaikan" : undefined}
+        onClick={clickable ? onClick : undefined}
+        onKeyDown={
+          clickable
+            ? (event) => {
+                if (event.key === "Enter" || event.key === " ") {
+                  event.preventDefault();
+                  onClick?.();
+                }
+              }
+            : undefined
+        }
+        className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+          config.className
+        } ${clickable ? "cursor-pointer transition-colors" : ""}`}
+      >
+        {config.label}
+      </span>
+    );
+  };
 
   return (
     <div
@@ -61,20 +108,10 @@ export default function SideTracks({
       data-testid="side-tracks"
       aria-label="Progress verifikasi administrasi dan review ilmiah"
     >
-      {adminSide && (
-        <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${ADMIN_SIDE_CONFIG[adminSide].className}`}
-        >
-          {ADMIN_SIDE_CONFIG[adminSide].label}
-        </span>
-      )}
-      {reviewSide && (
-        <span
-          className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${REVIEW_SIDE_CONFIG[reviewSide].className}`}
-        >
-          {REVIEW_SIDE_CONFIG[reviewSide].label}
-        </span>
-      )}
+      {adminSide &&
+        renderChip("admin", ADMIN_SIDE_CONFIG[adminSide], onAdminClick)}
+      {reviewSide &&
+        renderChip("review", REVIEW_SIDE_CONFIG[reviewSide], onReviewClick)}
     </div>
   );
 }
