@@ -3,6 +3,7 @@ import { Loader2, Pencil, AlertTriangle } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getProposalById } from "./proposal.api";
 import type { AdminSide, Proposal, ReviewSide } from "./proposal.types";
+import { parseReviewNotes, getFilledIndicatorComments } from "./reviewNotes";
 
 // ─── Popup catatan perbaikan ─────────────────────────────────────────────────
 // Muncul saat chip "Administrasi: Perlu Perbaikan" / "Review: Revisi" (atau
@@ -116,6 +117,39 @@ export default function RevisionModal({
 
   const uncheckedItems =
     adminVerification?.checklist?.filter((item) => !item.checked) ?? [];
+
+  // ── Bagian Review: parse `notes` + skor ────────────────────────────────
+  const parsedNotes = parseReviewNotes(reviewNote?.notes ?? null);
+  const indicatorComments =
+    getFilledIndicatorComments(parsedNotes).length > 0
+      ? getFilledIndicatorComments(parsedNotes)
+      : // Fallback: kolom catatan_* per aspek (bila terisi langsung)
+        ASPEK_ROWS.map(({ key, label }) => ({
+          key: key as keyof typeof parsedNotes.comments,
+          label,
+          text: String(reviewNote?.[key as keyof ReviewRow] ?? ""),
+        })).filter((item) => item.text.trim().length > 0);
+
+  const generalNotes = parsedNotes.generalNotes.trim();
+  const kekuatanText = reviewNote?.kekuatan_proposal?.trim() ?? "";
+  const kelemahanText = reviewNote?.kelemahan_proposal?.trim() ?? "";
+
+  const scoreRows = [
+    { label: "Perumusan Masalah", value: reviewNote?.score_perumusan },
+    { label: "Tinjauan Pustaka", value: reviewNote?.score_tinjauan },
+    { label: "Metode Penelitian", value: reviewNote?.score_metode },
+    { label: "Kelayakan Anggaran", value: reviewNote?.score_anggaran },
+    { label: "Luaran & Kontribusi", value: reviewNote?.score_luaran },
+  ].filter((row) => typeof row.value === "number");
+
+  const hasScores = scoreRows.length > 0;
+
+  const scoreMeta = (score: number) => {
+    if (score >= 80)
+      return { label: "Sangat Baik", className: "text-emerald-600" };
+    if (score >= 60) return { label: "Cukup", className: "text-amber-600" };
+    return { label: "Kurang", className: "text-red-600" };
+  };
 
   const handleEdit = () => {
     onOpenChange(false);
@@ -261,36 +295,127 @@ export default function RevisionModal({
                         </span>
                       </div>
 
-                      {/* Catatan per aspek */}
-                      <div className="space-y-2">
-                        {ASPEK_ROWS.map(({ key, label }) => {
-                          const text = (reviewNote as ReviewRow)[
-                            key as keyof ReviewRow
-                          ];
-                          if (typeof text !== "string" || !text.trim()) return null;
-                          return (
-                            <div key={key}>
-                              <p className="text-[11px] font-bold text-orange-800">
-                                {label}
+                      {/* Ringkasan skor per aspek */}
+                      {hasScores && (
+                        <div className="rounded-lg border border-orange-200 bg-white p-3">
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="text-[11px] font-bold tracking-wide text-orange-800 uppercase">
+                              Skor Review
+                            </p>
+                            <p className="text-sm font-bold text-gray-900">
+                              {typeof reviewNote.total_score === "number" ? (
+                                <>
+                                  {reviewNote.total_score.toFixed(1)}
+                                  <span className="text-xs font-normal text-gray-400">
+                                    {" "}
+                                    / 100
+                                  </span>
+                                </>
+                              ) : (
+                                <span className="text-xs font-normal text-gray-400">
+                                  belum ada skor total
+                                </span>
+                              )}
+                            </p>
+                          </div>
+
+                          <ul className="mt-2 space-y-1">
+                            {scoreRows.map((row) => {
+                              const score = row.value as number;
+                              const meta = scoreMeta(score);
+                              return (
+                                <li
+                                  key={row.label}
+                                  className="flex items-center justify-between gap-2 text-xs"
+                                >
+                                  <span className="text-gray-600">
+                                    {row.label}
+                                  </span>
+                                  <span className="flex items-center gap-2">
+                                    <span className="font-semibold text-gray-800">
+                                      {score}
+                                    </span>
+                                    <span
+                                      className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${meta.className} bg-gray-50`}
+                                    >
+                                      {meta.label}
+                                    </span>
+                                  </span>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      )}
+
+                      {/* Catatan per aspek — tiap aspek kotak terpisah */}
+                      {indicatorComments.length > 0 && (
+                        <div className="space-y-2">
+                          <p className="text-[11px] font-bold tracking-wide text-orange-800 uppercase">
+                            Catatan per Aspek
+                          </p>
+                          {indicatorComments.map((item) => (
+                            <div
+                              key={item.key}
+                              className="rounded-lg border border-orange-200 bg-white px-3 py-2"
+                            >
+                              <p className="text-[11px] font-bold text-orange-700">
+                                {item.label}
                               </p>
-                              <p className="text-sm leading-relaxed text-gray-700">
-                                {text}
+                              <p className="mt-0.5 text-sm leading-relaxed whitespace-pre-wrap text-gray-700">
+                                {item.text}
                               </p>
                             </div>
-                          );
-                        })}
-                      </div>
+                          ))}
+                        </div>
+                      )}
 
-                      {reviewNote.notes?.trim() && (
-                        <div>
-                          <p className="text-[11px] font-bold text-orange-800">
+                      {/* Kekuatan & hal yang perlu diperbaiki */}
+                      {(kekuatanText || kelemahanText) && (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {kekuatanText && (
+                            <div className="rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2">
+                              <p className="text-[11px] font-bold text-emerald-700">
+                                Kekuatan Proposal
+                              </p>
+                              <p className="mt-0.5 text-xs leading-relaxed whitespace-pre-wrap text-gray-700">
+                                {kekuatanText}
+                              </p>
+                            </div>
+                          )}
+                          {kelemahanText && (
+                            <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2">
+                              <p className="text-[11px] font-bold text-amber-700">
+                                Hal yang Perlu Diperbaiki
+                              </p>
+                              <p className="mt-0.5 text-xs leading-relaxed whitespace-pre-wrap text-gray-700">
+                                {kelemahanText}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Catatan umum (hasil parse — bukan string mentah) */}
+                      {generalNotes && (
+                        <div className="rounded-lg border border-orange-200 bg-white px-3 py-2">
+                          <p className="text-[11px] font-bold text-orange-700">
                             Catatan Umum
                           </p>
-                          <p className="text-sm leading-relaxed text-gray-700">
-                            {reviewNote.notes}
+                          <p className="mt-0.5 text-sm leading-relaxed whitespace-pre-wrap text-gray-700">
+                            {generalNotes}
                           </p>
                         </div>
                       )}
+
+                      {!indicatorComments.length &&
+                        !generalNotes &&
+                        !kekuatanText &&
+                        !kelemahanText && (
+                          <p className="text-sm text-gray-500">
+                            Reviewer tidak menambahkan catatan tambahan.
+                          </p>
+                        )}
 
                       {reviewNote.rekomendasi_akhir?.trim() && (
                         <div>

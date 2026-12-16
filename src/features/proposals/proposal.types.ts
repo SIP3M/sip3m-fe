@@ -148,6 +148,11 @@ export interface Proposal {
     id: number;
     status: string;
     total_score?: number | null;
+    score_perumusan?: number | null;
+    score_tinjauan?: number | null;
+    score_metode?: number | null;
+    score_anggaran?: number | null;
+    score_luaran?: number | null;
     decision?: string | null;
     rekomendasi_akhir?: string | null;
     kelemahan_proposal?: string | null;
