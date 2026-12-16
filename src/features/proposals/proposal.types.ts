@@ -153,6 +153,14 @@ export interface Proposal {
     kelemahan_proposal?: string | null;
     kekuatan_proposal?: string | null;
     notes?: string | null;
+    /** Catatan revisi per aspek (untuk popup catatan perbaikan). */
+    catatan_perumusan?: string | null;
+    catatan_tinjauan?: string | null;
+    catatan_metode?: string | null;
+    catatan_anggaran?: string | null;
+    catatan_luaran?: string | null;
+    /** Tenggat revisi — informatif, tanpa guard resubmit di BE. */
+    revision_deadline?: string | null;
     created_at: string;
     reviewer?: {
       name: string;

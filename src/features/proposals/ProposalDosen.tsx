@@ -53,6 +53,7 @@ import { Input } from "@/components/ui/input";
 import DosenAutocomplete from "./components/DosenAutocomplete";
 import MahasiswaAutocomplete from "./components/MahasiswaAutocomplete";
 import SideTracks from "./components/SideTracks";
+import RevisionModal from "./RevisionModal";
 import { Card, CardContent } from "@/components/ui/card";
 import { getUsers } from "@/features/users/Users.api";
 import { getReferensiAktif } from "@/features/master/referensi.api";
@@ -255,6 +256,13 @@ export default function ProposalDosen() {
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<ProposalFormMode>("create");
+
+  // Popup catatan perbaikan (chip status / SideTracks diklik)
+  const [revisionModal, setRevisionModal] = useState<{
+    proposalId: number;
+    adminSide?: Proposal["admin_side"];
+    reviewSide?: Proposal["review_side"];
+  } | null>(null);
   const [editingProposalId, setEditingProposalId] = useState<number | null>(
     null,
   );
@@ -935,6 +943,21 @@ export default function ProposalDosen() {
     setIsFormOpen(false);
     setFieldErrors({});
     resetForm();
+  };
+
+  // Buka popup catatan perbaikan — dipanggil dari chip status maupun SideTracks
+  const openRevisionNotes = (proposal: Proposal) => {
+    setRevisionModal({
+      proposalId: proposal.id,
+      adminSide: proposal.admin_side,
+      reviewSide: proposal.review_side,
+    });
+  };
+
+  // Chip status utama yang menandakan revisi → pemicu popup
+  const isRevisionStatus = (status: string) => {
+    const key = normalizeStatus(status);
+    return key === "ADMIN_REVISION" || key === "REVISION";
   };
 
   const handleInputChange = (
@@ -2079,16 +2102,30 @@ export default function ProposalDosen() {
                       <td className="text-gray-600">{submittedYear}</td>
 
                       <td>
-                        <span
-                          className={`rounded px-2 py-1 text-xs ${getStatusClass(proposal.status)}`}
-                        >
-                          {getStatusLabel(proposal.status)}
-                        </span>
+                        {isRevisionStatus(proposal.status) ? (
+                          <button
+                            type="button"
+                            onClick={() => openRevisionNotes(proposal)}
+                            aria-label="Lihat catatan perbaikan"
+                            title="Klik untuk melihat catatan perbaikan"
+                            className={`cursor-pointer rounded px-2 py-1 text-xs transition-colors hover:opacity-80 focus-visible:ring-2 focus-visible:ring-offset-1 ${getStatusClass(proposal.status)}`}
+                          >
+                            {getStatusLabel(proposal.status)}
+                          </button>
+                        ) : (
+                          <span
+                            className={`rounded px-2 py-1 text-xs ${getStatusClass(proposal.status)}`}
+                          >
+                            {getStatusLabel(proposal.status)}
+                          </span>
+                        )}
                         {/* Dua track keputusan independen (review paralel) */}
                         <div className="mt-1.5">
                           <SideTracks
                             adminSide={proposal.admin_side}
                             reviewSide={proposal.review_side}
+                            onAdminClick={() => openRevisionNotes(proposal)}
+                            onReviewClick={() => openRevisionNotes(proposal)}
                           />
                         </div>
                       </td>
@@ -2188,6 +2225,21 @@ export default function ProposalDosen() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Popup catatan perbaikan (chip status / SideTracks diklik) */}
+      <RevisionModal
+        open={revisionModal !== null}
+        onOpenChange={(open) => {
+          if (!open) setRevisionModal(null);
+        }}
+        proposalId={revisionModal?.proposalId ?? null}
+        adminSide={revisionModal?.adminSide}
+        reviewSide={revisionModal?.reviewSide}
+        onEdit={() => {
+          const target = data.find((p) => p.id === revisionModal?.proposalId);
+          if (target) openEditForm(target);
+        }}
+      />
     </div>
   );
 }
