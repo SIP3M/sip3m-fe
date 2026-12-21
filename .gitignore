@@ -1,3 +1,9 @@
+# Environment files — jangan pernah commit konfigurasi/rahasia lokal.
+# Contoh tetap dilacak agar developer lain tahu variabel yang dibutuhkan.
+.env
+.env.*
+!.env.example
+
 # Logs
 
 *.log
