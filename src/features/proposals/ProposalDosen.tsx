@@ -954,10 +954,16 @@ export default function ProposalDosen() {
     });
   };
 
-  // Chip status utama yang menandakan revisi → pemicu popup
-  const isRevisionStatus = (status: string) => {
-    const key = normalizeStatus(status);
-    return key === "ADMIN_REVISION" || key === "REVISION";
+  // Chip status utama yang menandakan revisi (atau sisi revisi aktif) → pemicu popup
+  const isRevisionProposal = (proposal: Proposal) => {
+    const key = normalizeStatus(proposal.status);
+    if (key === "ACCEPTED" || key === "REJECTED") return false;
+    return (
+      key === "ADMIN_REVISION" ||
+      key === "REVISION" ||
+      proposal.admin_side === "NEEDS_RESUBMIT" ||
+      proposal.review_side === "REVISION"
+    );
   };
 
   const handleInputChange = (
@@ -2069,15 +2075,23 @@ export default function ProposalDosen() {
               {!loading &&
                 paginated.map((proposal) => {
                   const status = normalizeStatus(proposal.status);
-                  const canEdit =
-                    status === "DRAFT" || status === "ADMIN_REVISION";
+                  const isTerminal =
+                    status === "ACCEPTED" || status === "REJECTED";
+                  const needsAdminRevision =
+                    !isTerminal &&
+                    (status === "ADMIN_REVISION" ||
+                      proposal.admin_side === "NEEDS_RESUBMIT");
+                  const needsReviewRevision =
+                    !isTerminal &&
+                    (status === "REVISION" ||
+                      proposal.review_side === "REVISION");
+                  const canEdit = status === "DRAFT" || needsAdminRevision;
                   const canDelete = status === "DRAFT";
                   const canSubmit =
                     status === "DRAFT" ||
-                    status === "REVISION" ||
-                    status === "ADMIN_REVISION";
-                  const isDraft =
-                    status === "DRAFT" || status === "ADMIN_REVISION";
+                    needsAdminRevision ||
+                    needsReviewRevision;
+                  const isDraft = status === "DRAFT" || needsAdminRevision;
                   const submittedYear = proposal.submitted_at
                     ? new Date(proposal.submitted_at).getFullYear()
                     : new Date(proposal.created_at).getFullYear();
@@ -2102,7 +2116,7 @@ export default function ProposalDosen() {
                       <td className="text-gray-600">{submittedYear}</td>
 
                       <td>
-                        {isRevisionStatus(proposal.status) ? (
+                        {isRevisionProposal(proposal) ? (
                           <button
                             type="button"
                             onClick={() => openRevisionNotes(proposal)}

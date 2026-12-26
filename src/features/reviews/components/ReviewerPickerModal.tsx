@@ -41,9 +41,8 @@ const getErrorMessage = (err: unknown, fallback: string) => {
 /**
  * Modal PLOTTING TERPADU untuk SATU proposal — dua pilihan berdampingan:
  * kiri "Reviewer Penugasan" (wajib), kanan "Verifikator Administrasi"
- * (opsional — tanpa pilihan berarti proposal tetap di antrean klaim bebas).
- * Kandidat reviewer dengan konflik kepentingan tampil namun tidak bisa
- * dipilih. Penugasan masih dapat diubah sesudahnya melalui Edit Penugasan.
+ * (opsional di dialog ini; penugasan verifikator wajib lewat plotting agar
+ * muncul di antrean verifikator). Penugasan masih dapat diubah via Edit Penugasan.
  */
 export default function ReviewerPickerModal({
   open,
@@ -132,8 +131,7 @@ export default function ReviewerPickerModal({
     try {
       const res = await plotProposal(proposalId, {
         reviewerId: selectedId,
-        // Tanpa pilihan verifikator → tidak dikirim (penugasan lama
-        // tidak disentuh; umumnya tetap null = antrean klaim bebas).
+        // Tanpa pilihan verifikator → tidak dikirim (bisa ditugaskan menyusul).
         ...(selectedVerifierId !== null
           ? { adminVerifierId: selectedVerifierId }
           : {}),
@@ -183,9 +181,9 @@ export default function ReviewerPickerModal({
 
           <div className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-700">
             Satu aksi untuk dua penugasan: reviewer ilmiah (penilaian) dan
-            verifikator administrasi. Verifikator bersifat opsional — tanpa
-            pilihan, proposal tetap di antrean klaim bebas. Keduanya masih
-            dapat diubah setelah tersimpan.
+            verifikator administrasi. Verifikator administrasi wajib di-plot
+            agar proposal muncul di antrean verifikasi (bisa dipilih sekarang
+            atau menyusul lewat Edit Penugasan).
           </div>
 
           {assignError && (
@@ -311,7 +309,7 @@ export default function ReviewerPickerModal({
                       Daftar verifikator administrasi
                     </legend>
                     <div className="max-h-[45vh] space-y-2 overflow-y-auto pr-1">
-                      {/* Opsi jatuh: tetap di antrean klaim bebas */}
+                      {/* Opsi belum memilih verifikator pada aksi ini */}
                       <label
                         className={`flex items-start gap-3 rounded-xl border p-3 transition ${
                           selectedVerifierId === null
@@ -328,11 +326,11 @@ export default function ReviewerPickerModal({
                         />
                         <div className="min-w-0 flex-1">
                           <span className="text-sm font-medium text-gray-800">
-                            Tanpa pilihan
+                            Belum dipilih
                           </span>
                           <p className="mt-0.5 text-xs text-gray-500">
-                            Proposal tetap di antrean klaim bebas — verifikator
-                            mana pun boleh mengambil.
+                            Verifikator dapat ditugaskan menyusul melalui Edit
+                            Penugasan.
                           </p>
                         </div>
                       </label>
@@ -421,7 +419,7 @@ export default function ReviewerPickerModal({
                 sebagai verifikator administrasi
               </>
             ) : (
-              " (verifikator administrasi tetap di antrean klaim bebas)"
+              " (verifikator administrasi belum ditugaskan pada aksi ini)"
             )}
             . Penugasan masih dapat diubah setelah tersimpan.
           </>

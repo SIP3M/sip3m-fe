@@ -7,7 +7,6 @@ import {
   History,
   Lock,
   Square,
-  Undo2,
 } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useAuthStore } from "@/features/auth/auth.store";
@@ -15,9 +14,7 @@ import { getProposalById } from "@/features/proposals/proposal.api";
 import type { Proposal } from "@/features/proposals/proposal.types";
 import SideTracks from "@/features/proposals/components/SideTracks";
 import {
-  claimAdminVerification,
   getAdminVerificationChecklist,
-  releaseAdminVerificationClaim,
   revokeAdminVerification,
   submitAdminVerification,
   type AdminChecklistItem,
@@ -116,9 +113,9 @@ export default function AdminVerificationDetail() {
   // UNDER_REVIEW, REVIEW_DONE, …).
   const isVerified = proposal?.admin_side === "LOLOS";
   const isTerminal = status === "ACCEPTED" || status === "REJECTED";
-  const claimedByMe = proposal?.admin_verifier_id === user?.id;
-  const claimedByOther =
-    !!proposal?.admin_verifier_id && proposal.admin_verifier_id !== user?.id;
+  const assignedToMe =
+    !!proposal?.admin_verifier_id && proposal.admin_verifier_id === user?.id;
+  const notAssignedToMe = !!proposal && !assignedToMe;
 
   const allChecked =
     checklist.length > 0 && checklist.every((item) => checked[item.kode]);
@@ -143,34 +140,12 @@ export default function AdminVerificationDetail() {
       setIsLoading(true);
       setFeedback(null);
       try {
-        const [data, items] = await Promise.all([
+        const [, items] = await Promise.all([
           loadProposal(),
           getAdminVerificationChecklist(),
         ]);
         if (cancelled) return;
         setChecklist(items);
-
-        // Klaim otomatis saat halaman dibuka untuk proposal yang masih di
-        // antrean dan belum dipegang verifikator lain.
-        if (
-          (data.status === "SUBMITTED" || data.status === "ADMIN_REVISION") &&
-          !data.admin_verifier_id
-        ) {
-          try {
-            await claimAdminVerification(proposalId);
-            await loadProposal();
-          } catch (claimErr) {
-            if (!cancelled) {
-              setFeedback({
-                type: "error",
-                message: getErrorMessage(
-                  claimErr,
-                  "Proposal ini baru saja diklaim verifikator lain.",
-                ),
-              });
-            }
-          }
-        }
       } catch (err) {
         if (!cancelled) {
           setFeedback({
@@ -254,24 +229,6 @@ export default function AdminVerificationDetail() {
     }
   };
 
-  const handleRelease = async () => {
-    if (!proposal) return;
-    setIsSubmitting(true);
-    setFeedback(null);
-    try {
-      const res = await releaseAdminVerificationClaim(proposal.id);
-      setFeedback({ type: "success", message: res.message });
-      navigate("/reviewer-administrasi-dashboard/antrean");
-    } catch (err) {
-      setFeedback({
-        type: "error",
-        message: getErrorMessage(err, "Gagal melepas klaim."),
-      });
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const handleRevoke = async () => {
     if (!proposal) return;
     if (
@@ -341,7 +298,7 @@ export default function AdminVerificationDetail() {
             Verifikasi Administrasi
           </h1>
           <p className="text-sm text-gray-500">
-            Pemeriksaan kelengkapan berkas sebelum penugasan reviewer substansi.
+            Pemeriksaan kelengkapan berkas administrasi proposal (berjalan paralel dengan review ilmiah).
           </p>
         </div>
       </div>
@@ -358,14 +315,20 @@ export default function AdminVerificationDetail() {
         </div>
       )}
 
-      {claimedByOther && (
+      {isQueueStatus && notAssignedToMe && (
         <div className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
           <Lock size={16} />
-          Proposal ini sedang diperiksa oleh{" "}
-          <span className="font-semibold">
-            {proposal.admin_verifier?.name ?? "verifikator lain"}
-          </span>
-          . Anda hanya dapat melihat.
+          {proposal.admin_verifier_id ? (
+            <>
+              Proposal ini ditugaskan ke{" "}
+              <span className="font-semibold">
+                {proposal.admin_verifier?.name ?? "verifikator lain"}
+              </span>
+              . Anda hanya dapat melihat.
+            </>
+          ) : (
+            "Proposal ini belum ditugaskan ke verifikator administrasi melalui tahap plotting."
+          )}
         </div>
       )}
 
@@ -542,7 +505,7 @@ export default function AdminVerificationDetail() {
               <div className="space-y-2">
                 {checklist.map((item) => {
                   const isChecked = Boolean(checked[item.kode]);
-                  const disabled = !isQueueStatus || claimedByOther;
+                  const disabled = !isQueueStatus || notAssignedToMe;
                   return (
                     <button
                       key={item.kode}
@@ -589,13 +552,13 @@ export default function AdminVerificationDetail() {
               value={catatan}
               onChange={(e) => setCatatan(e.target.value)}
               rows={5}
-              disabled={!isQueueStatus || claimedByOther}
+              disabled={!isQueueStatus || notAssignedToMe}
               placeholder="Tuliskan berkas yang perlu diperbaiki atau alasan penolakan..."
               className="w-full resize-none rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-700 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-red-200 disabled:bg-gray-50"
             />
           </div>
 
-          {isQueueStatus && !claimedByOther && (
+          {isQueueStatus && !notAssignedToMe && (
             <div className="space-y-2">
               <button
                 type="button"
@@ -623,24 +586,12 @@ export default function AdminVerificationDetail() {
               >
                 Tolak &amp; Minta Perbaikan
               </button>
-
-              {claimedByMe && (
-                <button
-                  type="button"
-                  onClick={() => void handleRelease()}
-                  disabled={isSubmitting}
-                  className="flex w-full items-center justify-center gap-2 py-2 text-xs text-gray-500 hover:text-gray-700 disabled:opacity-60"
-                >
-                  <Undo2 size={14} /> Lepas klaim verifikasi
-                </button>
-              )}
             </div>
           )}
 
           {isVerified && (
             <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm text-emerald-800">
-              Proposal sudah lolos verifikasi administrasi dan dapat di-plotting
-              ke reviewer substansi oleh Staff LPPM.
+              Proposal sudah lolos verifikasi administrasi.
             </div>
           )}
 

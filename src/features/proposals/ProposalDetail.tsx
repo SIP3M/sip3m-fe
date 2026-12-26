@@ -334,14 +334,24 @@ export default function ProposalDetail() {
     [proposal?.status],
   );
 
-  const isSubmitted = statusKey === "SUBMITTED";
-  const isRevision = statusKey === "REVISION";
-  const isAdminRevision = statusKey === "ADMIN_REVISION";
+  const isTerminal = statusKey === "ACCEPTED" || statusKey === "REJECTED";
+  const isRevision =
+    !isTerminal &&
+    (statusKey === "REVISION" || proposal?.review_side === "REVISION");
+  const isAdminRevision =
+    !isTerminal &&
+    (statusKey === "ADMIN_REVISION" ||
+      proposal?.admin_side === "NEEDS_RESUBMIT");
   const isDraft = statusKey === "DRAFT";
   const isDosen = hasPermission(PERMISSIONS.PROPOSAL_SAYA);
   const canEditRevise =
     isDosen && (isDraft || isRevision || isAdminRevision);
   const isUnderReview = statusKey === "REVIEW" || statusKey === "UNDER_REVIEW";
+  const isPlottableStatus =
+    !isTerminal &&
+    ["SUBMITTED", "ADMIN_REVISION", "REVISION", "ADMIN_VERIFIED"].includes(
+      statusKey,
+    );
 
   const latestReview = useMemo(
     () =>
@@ -750,6 +760,20 @@ export default function ProposalDetail() {
               Menunggu Keputusan
             </span>
           </div>
+
+          {proposal.admin_side && proposal.admin_side !== "LOLOS" && (
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-800">
+              <AlertTriangle size={15} className="mt-0.5 shrink-0 text-amber-600" />
+              <p>
+                <strong>Perhatian:</strong>{" "}
+                {proposal.admin_side === "NEEDS_RESUBMIT"
+                  ? "Verifikasi administrasi masih berstatus Perlu Perbaikan."
+                  : "Verifikasi administrasi masih Menunggu."}{" "}
+                Anda tetap dapat mengambil keputusan akhir karena reviewer ilmiah
+                sudah merekomendasikan layak didanai.
+              </p>
+            </div>
+          )}
 
           <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
             <div className="rounded-xl border border-gray-100 bg-gray-50 p-4">
@@ -1343,10 +1367,16 @@ export default function ProposalDetail() {
           {isAdmin && (
             <button
               type="button"
-              onClick={() => navigate("/plotting-reviewer")}
-              disabled={!isSubmitted}
+              onClick={() =>
+                navigate(
+                  currentRole === "STAFF_LPPM"
+                    ? "/staff-lppm/plotting-reviewer"
+                    : "/plotting-reviewer",
+                )
+              }
+              disabled={!isPlottableStatus && !(statusKey === "REVIEW_DONE" && proposal.admin_side !== "LOLOS")}
               className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
-                !isSubmitted
+                !isPlottableStatus && !(statusKey === "REVIEW_DONE" && proposal.admin_side !== "LOLOS")
                   ? "cursor-not-allowed bg-red-200 text-white"
                   : "bg-red-600 text-white hover:bg-red-700"
               }`}
@@ -1364,12 +1394,13 @@ export default function ProposalDetail() {
         </p>
       )}
 
-      {isAdmin && !isSubmitted && (
-        <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-          Plotting reviewer otomatis hanya tersedia untuk proposal berstatus
-          Submitted.
-        </p>
-      )}
+      {isAdmin &&
+        !isPlottableStatus &&
+        !(statusKey === "REVIEW_DONE" && proposal.admin_side !== "LOLOS") && (
+          <p className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+            Plotting tidak tersedia untuk status proposal saat ini.
+          </p>
+        )}
     </div>
   );
 }
