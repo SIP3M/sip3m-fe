@@ -97,7 +97,6 @@ export const reassignReviewer = async (
  * PLOTTING TERPADU — satu transaksi menugaskan reviewer ilmiah DAN/ATAU
  * verifikator administrasi (minimal satu field terisi).
  * Endpoint: POST /proposals/{id}/plotting
- * Berlaku di status SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED.
  */
 export const plotProposal = async (
   proposalId: number,
@@ -121,16 +120,15 @@ export const plotProposal = async (
 };
 
 /**
- * Set / ganti / bersihkan penugasan verifikator administrasi saja
- * (reviewer tidak disentuh). `verifierId: null` = kembali ke antrean
- * klaim bebas. Endpoint: PUT /proposals/{id}/admin-verifier
+ * Set / ganti penugasan verifikator administrasi saja (reviewer tidak disentuh).
+ * Endpoint: PUT /proposals/{id}/admin-verifier
  */
 export const setAdminVerifier = async (
   proposalId: number,
-  verifierId: number | null,
+  verifierId: number,
 ): Promise<SetAdminVerifierResponse> => {
   assertValidProposalId(proposalId);
-  if (verifierId !== null && (!Number.isInteger(verifierId) || verifierId <= 0)) {
+  if (!Number.isInteger(verifierId) || verifierId <= 0) {
     throw new Error("ID verifikator tidak valid.");
   }
 

@@ -45,9 +45,8 @@ const formatProposalCode = (id: number) =>
 /**
  * Modal "Plot ke Reviewer Tertentu": pilih SATU reviewer (dengan search)
  * DAN opsional SATU verifikator administrasi — keduanya seragam untuk
- * seluruh proposal yang dipilih dari tabel. Tanpa pilihan verifikator,
- * proposal tetap di antrean klaim bebas. Proposal yang bermasalah
- * (sudah terplot/konflik) dilewati backend dan dilaporkan di bagian gagal.
+ * seluruh proposal yang dipilih dari tabel. Penugasan verifikator dapat
+ * dilakukan di sini atau menyusul melalui Edit Penugasan.
  */
 export default function PlotToReviewerModal({
   open,
@@ -133,7 +132,7 @@ export default function PlotToReviewerModal({
       const res = await bulkAssignProposalReviewers(
         proposals.map((proposal) => proposal.id),
         selectedId,
-        // Tanpa pilihan → undefined (tidak dikirim; klaim bebas).
+        // Tanpa pilihan → undefined (bisa ditugaskan menyusul).
         selectedVerifierId ?? undefined,
       );
       setShowConfirm(false);
@@ -279,8 +278,7 @@ export default function PlotToReviewerModal({
                 </p>
               ) : verifiers.length === 0 ? (
                 <p className="mt-2 text-xs text-gray-500">
-                  Tidak ada verifikator administrasi aktif — proposal akan
-                  tetap di antrean klaim bebas.
+                  Tidak ada verifikator administrasi aktif.
                 </p>
               ) : (
                 <fieldset className="mt-2">
@@ -305,11 +303,11 @@ export default function PlotToReviewerModal({
                       />
                       <div className="min-w-0 flex-1">
                         <span className="text-sm font-medium text-gray-800">
-                          Tanpa pilihan
+                          Belum dipilih
                         </span>
                         <p className="mt-0.5 text-xs text-gray-500">
-                          Proposal tetap di antrean klaim bebas — verifikator
-                          mana pun boleh mengambil.
+                          Verifikator dapat ditugaskan menyusul melalui Edit
+                          Penugasan.
                         </p>
                       </div>
                     </label>
@@ -439,7 +437,7 @@ export default function PlotToReviewerModal({
                 sebagai verifikator administrasi
               </>
             ) : (
-              " sebagai reviewer (verifikator tetap di antrean klaim bebas)"
+              " sebagai reviewer (verifikator administrasi belum ditugaskan pada aksi ini)"
             )}
             . Proposal bermasalah akan dilewati dan dilaporkan sebagai gagal.
           </>

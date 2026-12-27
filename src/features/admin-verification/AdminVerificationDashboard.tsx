@@ -4,11 +4,9 @@ import axios from "axios";
 import {
   ArrowRight,
   CheckCircle2,
-  ClipboardList,
   Clock,
   Inbox,
   RotateCcw,
-  Lock,
 } from "lucide-react";
 import {
   getAdminVerificationStats,
@@ -17,8 +15,6 @@ import {
 
 const EMPTY_STATS: AdminVerificationStats = {
   antrean: 0,
-  belum_diklaim: 0,
-  diklaim_saya: 0,
   revisi: 0,
   lolos_hari_ini: 0,
   total_lolos: 0,
@@ -64,25 +60,11 @@ export default function AdminVerificationDashboard() {
 
   const cards = [
     {
-      label: "Antrean Verifikasi",
+      label: "Antrean Tugas Saya",
       value: stats.antrean,
-      note: "SUBMITTED + revisi administrasi",
+      note: "Ditugaskan kepada Anda",
       icon: Inbox,
       tone: "text-blue-600 bg-blue-50",
-    },
-    {
-      label: "Belum Diklaim",
-      value: stats.belum_diklaim,
-      note: "Siap diambil siapa pun",
-      icon: ClipboardList,
-      tone: "text-amber-600 bg-amber-50",
-    },
-    {
-      label: "Diklaim Saya",
-      value: stats.diklaim_saya,
-      note: "Sedang Anda periksa",
-      icon: Lock,
-      tone: "text-indigo-600 bg-indigo-50",
     },
     {
       label: "Menunggu Revisi",
@@ -94,14 +76,14 @@ export default function AdminVerificationDashboard() {
     {
       label: "Lolos Hari Ini",
       value: stats.lolos_hari_ini,
-      note: "Keputusan verifikator",
+      note: "Keputusan Anda hari ini",
       icon: CheckCircle2,
       tone: "text-emerald-600 bg-emerald-50",
     },
     {
       label: "Total Lolos",
       value: stats.total_lolos,
-      note: "Sejak role ini aktif",
+      note: "Total keputusan lolos Anda",
       icon: Clock,
       tone: "text-gray-600 bg-gray-100",
     },
@@ -114,8 +96,8 @@ export default function AdminVerificationDashboard() {
           Dashboard Verifikasi Administrasi
         </h1>
         <p className="text-sm text-gray-500">
-          Gerbang pemeriksaan kelengkapan berkas sebelum proposal masuk tahap
-          penugasan reviewer substansi.
+          Pemeriksaan kelengkapan berkas administrasi untuk proposal yang
+          ditugaskan kepada Anda.
         </p>
       </div>
 
@@ -125,7 +107,7 @@ export default function AdminVerificationDashboard() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {cards.map((card) => {
           const Icon = card.icon;
           return (
@@ -162,7 +144,7 @@ export default function AdminVerificationDashboard() {
           <div>
             <p className="font-semibold text-gray-900">Antrean Verifikasi</p>
             <p className="text-sm text-gray-500">
-              Ambil proposal, periksa checklist, lalu putuskan.
+              Periksa kelengkapan berkas proposal yang ditugaskan kepada Anda.
             </p>
           </div>
           <ArrowRight className="text-red-500" size={18} />

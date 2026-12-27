@@ -35,6 +35,8 @@ export interface AdminQueueItem {
   faculty: string | null;
   funding_request_amount: number;
   status: string;
+  admin_side?: string;
+  review_side?: string;
   skema: string;
   proposal_file_path: string | null;
   rab_file_path: string | null;
@@ -42,7 +44,6 @@ export interface AdminQueueItem {
   created_at: string;
   updated_at: string;
   admin_verifier_id: number | null;
-  admin_claimed_at: string | null;
   admin_verifier: { id: number; name: string } | null;
   user: { name: string; nidn_nip: string | null } | null;
   latest_admin_verification: {
@@ -51,7 +52,6 @@ export interface AdminQueueItem {
     created_at: string;
     verifier: { name: string };
   } | null;
-  claimed_by_me: boolean;
 }
 
 export interface AdminQueueMeta {
@@ -69,20 +69,15 @@ export interface AdminQueueResponse {
 
 export interface AdminVerificationStats {
   antrean: number;
-  belum_diklaim: number;
-  diklaim_saya: number;
   revisi: number;
   lolos_hari_ini: number;
   total_lolos: number;
 }
 
-export type AdminQueueFilter = "all" | "unclaimed" | "mine";
-
 export const getAdminVerificationQueue = async (params?: {
   page?: number;
   search?: string;
   skema?: string;
-  admin_status?: AdminQueueFilter;
 }): Promise<AdminQueueResponse> => {
   const res = await api.get<AdminQueueResponse>(
     "/proposals/admin-verification/queue",
@@ -91,10 +86,6 @@ export const getAdminVerificationQueue = async (params?: {
         page: params?.page ?? 1,
         search: params?.search?.trim() || undefined,
         skema: params?.skema?.trim() || undefined,
-        admin_status:
-          params?.admin_status && params.admin_status !== "all"
-            ? params.admin_status
-            : undefined,
       },
     },
   );
@@ -114,20 +105,6 @@ export const getAdminVerificationStats = async () => {
     "/proposals/admin-verification/stats",
   );
   return res.data.data;
-};
-
-export const claimAdminVerification = async (proposalId: number) => {
-  const res = await api.post<{ message: string }>(
-    `/proposals/${proposalId}/admin-verification/claim`,
-  );
-  return res.data;
-};
-
-export const releaseAdminVerificationClaim = async (proposalId: number) => {
-  const res = await api.delete<{ message: string }>(
-    `/proposals/${proposalId}/admin-verification/claim`,
-  );
-  return res.data;
 };
 
 export const submitAdminVerification = async (

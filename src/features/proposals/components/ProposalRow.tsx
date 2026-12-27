@@ -420,9 +420,22 @@ export default function ProposalRow({ proposal, rowNumber, onUpdated }: Props) {
             : "Setujui proposal ini?"
         }
         description={
-          pendingDecision === "REJECTED"
-            ? `Tolak proposal "${proposal.title}" secara FINAL (Ditolak)? Proposal tidak dapat direview ulang.`
-            : `Terima proposal "${proposal.title}" secara FINAL (Diterima)? Keputusan ini bersifat final.`
+          <>
+            <span>
+              {pendingDecision === "REJECTED"
+                ? `Tolak proposal "${proposal.title}" secara FINAL (Ditolak)? Proposal tidak dapat direview ulang.`
+                : `Terima proposal "${proposal.title}" secara FINAL (Diterima)? Keputusan ini bersifat final.`}
+            </span>
+            {proposal.admin_side && proposal.admin_side !== "LOLOS" && (
+              <span className="mt-2 block rounded-md border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+                Catatan: Verifikasi administrasi proposal ini masih berstatus{" "}
+                {proposal.admin_side === "NEEDS_RESUBMIT"
+                  ? "Perlu Perbaikan"
+                  : "Menunggu"}
+                .
+              </span>
+            )}
+          </>
         }
         confirmLabel={
           pendingDecision === "REJECTED" ? "Ya, Tolak" : "Ya, Terima"

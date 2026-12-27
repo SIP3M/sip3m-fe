@@ -35,7 +35,7 @@ interface Props {
 
 /** Status yang masih boleh menerima plotting terpadu (sama dengan gate backend). */
 const isPlottableStatus = (status: string) =>
-  ["SUBMITTED", "ADMIN_REVISION", "ADMIN_VERIFIED"].includes(
+  ["SUBMITTED", "ADMIN_REVISION", "REVISION", "ADMIN_VERIFIED"].includes(
     getStatusKey(status || ""),
   );
 
@@ -51,7 +51,9 @@ export default function ProposalReviewerRow({
   const normalizedStatus = getStatusKey(proposal.status || "");
   const canSelect = isPlottableStatus(proposal.status);
   const hasAssignment =
-    Boolean(proposal.assigned_reviewer) || Boolean(proposal.admin_verifier);
+    Boolean(proposal.assigned_reviewer) ||
+    Boolean(proposal.admin_verifier) ||
+    (normalizedStatus === "REVIEW_DONE" && proposal.admin_side !== "LOLOS");
 
   return (
     <tr className="hover:bg-gray-50 transition">
@@ -119,13 +121,10 @@ export default function ProposalReviewerRow({
             <span className="font-medium">
               {proposal.admin_verifier.name}
             </span>
-            {!proposal.admin_claimed_at && (
-              <span className="text-xs text-gray-400"> (belum mulai)</span>
-            )}
           </span>
         ) : (
           <span className="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-medium text-gray-500">
-            Belum ditugaskan — antrean klaim
+            Belum ditugaskan
           </span>
         )}
       </td>

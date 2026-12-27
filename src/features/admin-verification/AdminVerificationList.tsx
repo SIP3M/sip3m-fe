@@ -1,23 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
-import { Lock, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import Pagination from "@/components/common/Pagination";
 import {
-  claimAdminVerification,
   getAdminVerificationQueue,
-  type AdminQueueFilter,
   type AdminQueueItem,
 } from "./adminVerification.api";
 
 const statusLabel: Record<string, string> = {
   SUBMITTED: "Menunggu Verifikasi",
   ADMIN_REVISION: "Revisi Administrasi",
+  REVISION: "Revisi Reviewer",
+  REVIEW_DONE: "Menunggu Keputusan",
 };
 
 const statusClass: Record<string, string> = {
   SUBMITTED: "bg-orange-100 text-orange-700",
   ADMIN_REVISION: "bg-red-100 text-red-700",
+  REVISION: "bg-amber-100 text-amber-700",
+  REVIEW_DONE: "bg-indigo-100 text-indigo-700",
 };
 
 const formatDate = (value?: string | null) => {
@@ -41,17 +43,30 @@ const getErrorMessage = (err: unknown, fallback: string) =>
 export default function AdminVerificationList() {
   const navigate = useNavigate();
 
-  const [rows, setRows] = useState<AdminQueueItem[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [queueState, setQueueState] = useState<{
+    queryKey: string;
+    rows: AdminQueueItem[];
+    totalPages: number;
+    totalItems: number;
+    error: string | null;
+  }>({
+    queryKey: "",
+    rows: [],
+    totalPages: 1,
+    totalItems: 0,
+    error: null,
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [filter, setFilter] = useState<AdminQueueFilter>("all");
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [totalItems, setTotalItems] = useState(0);
-  const [claimingId, setClaimingId] = useState<number | null>(null);
   const requestIdRef = useRef(0);
+
+  const queryKey = `${page}|${debouncedSearch}`;
+  const isLoading = queueState.queryKey !== queryKey;
+  const rows = queueState.rows;
+  const totalPages = queueState.totalPages;
+  const totalItems = queueState.totalItems;
+  const error = queueState.error;
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -63,53 +78,34 @@ export default function AdminVerificationList() {
 
   useEffect(() => {
     const requestId = ++requestIdRef.current;
-    setIsLoading(true);
-    setError(null);
 
     getAdminVerificationQueue({
       page,
       search: debouncedSearch,
-      admin_status: filter,
     })
       .then((res) => {
         if (requestId !== requestIdRef.current) return;
-        setRows(res.data);
-        setTotalPages(res.meta.totalPages);
-        setTotalItems(res.meta.totalData);
+        setQueueState({
+          queryKey: `${page}|${debouncedSearch}`,
+          rows: res.data,
+          totalPages: res.meta.totalPages,
+          totalItems: res.meta.totalData,
+          error: null,
+        });
       })
       .catch((err) => {
         if (requestId !== requestIdRef.current) return;
-        setError(getErrorMessage(err, "Gagal memuat antrean verifikasi."));
-        setRows([]);
-      })
-      .finally(() => {
-        if (requestId === requestIdRef.current) setIsLoading(false);
+        setQueueState({
+          queryKey: `${page}|${debouncedSearch}`,
+          rows: [],
+          totalPages: 1,
+          totalItems: 0,
+          error: getErrorMessage(err, "Gagal memuat antrean verifikasi."),
+        });
       });
-  }, [page, debouncedSearch, filter]);
+  }, [page, debouncedSearch]);
 
-  const openDetail = async (row: AdminQueueItem) => {
-    // Ditugaskan ke verifikator lain → hanya dia yang boleh membuka.
-    if (row.admin_verifier_id !== null && !row.claimed_by_me) {
-      setError(
-        `Proposal ini ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"}. Tunggu hingga selesai atau minta penugasan diubah.`,
-      );
-      return;
-    }
-
-    // Belum pernah diklaim (klaim bebas) ATAU ditugaskan ke saya tapi
-    // belum mulai (admin_claimed_at null) → klaim dulu sebelum masuk.
-    if (!row.admin_claimed_at) {
-      setClaimingId(row.id);
-      try {
-        await claimAdminVerification(row.id);
-      } catch (err) {
-        setError(getErrorMessage(err, "Gagal mengklaim proposal."));
-        return;
-      } finally {
-        setClaimingId(null);
-      }
-    }
-
+  const openDetail = (row: AdminQueueItem) => {
     navigate(`/reviewer-administrasi-dashboard/antrean/${row.id}`);
   };
 
@@ -121,8 +117,8 @@ export default function AdminVerificationList() {
             Antrean Verifikasi Administrasi
           </h1>
           <p className="text-sm text-gray-500">
-            Ambil satu proposal, periksa kelengkapan berkas, lalu tetapkan
-            keputusan.
+            Daftar proposal yang ditugaskan kepada Anda untuk pemeriksaan
+            kelengkapan berkas.
           </p>
         </div>
         <p className="text-sm text-gray-500">
@@ -148,19 +144,6 @@ export default function AdminVerificationList() {
               placeholder="Cari judul atau nama peneliti..."
             />
           </div>
-
-          <select
-            value={filter}
-            onChange={(e) => {
-              setFilter(e.target.value as AdminQueueFilter);
-              setPage(1);
-            }}
-            className="cursor-pointer rounded-lg border border-gray-200 px-3 py-2.5 text-sm outline-none focus:border-red-500"
-          >
-            <option value="all">Semua antrean</option>
-            <option value="unclaimed">Belum ditugaskan (klaim bebas)</option>
-            <option value="mine">Ditugaskan ke saya</option>
-          </select>
         </div>
 
         <div className="w-full overflow-x-auto">
@@ -190,74 +173,42 @@ export default function AdminVerificationList() {
                 </td>
               </tr>
             ) : (
-              rows.map((row) => {
-                const assignedToOther =
-                  !!row.admin_verifier_id && !row.claimed_by_me;
-                const assignedToMeUnstarted =
-                  row.claimed_by_me && !row.admin_claimed_at;
-                const inProgressByMe =
-                  row.claimed_by_me && !!row.admin_claimed_at;
-
-                return (
-                  <tr key={row.id} className="border-b last:border-0">
-                    <td className="py-4">
-                      {formatDate(row.submitted_at || row.created_at)}
-                    </td>
-                    <td className="max-w-xs">
-                      <p className="font-medium text-gray-800">{row.title}</p>
-                      {row.latest_admin_verification?.catatan && (
-                        <p className="mt-0.5 line-clamp-1 text-xs text-red-600">
-                          Catatan terakhir:{" "}
-                          {row.latest_admin_verification.catatan}
-                        </p>
-                      )}
-                    </td>
-                    <td>{row.user?.name ?? `ID ${row.lead_researcher_id}`}</td>
-                    <td>{row.skema}</td>
-                    <td>
-                      <span
-                        className={`rounded px-2 py-1 text-xs font-medium ${
-                          statusClass[row.status] ?? "bg-gray-100 text-gray-700"
-                        }`}
-                      >
-                        {statusLabel[row.status] ?? row.status}
-                      </span>
-                    </td>
-                    <td>
-                      {assignedToOther ? (
-                        <span
-                          className="inline-flex items-center gap-1 text-xs text-gray-500"
-                          title={
-                            row.admin_claimed_at
-                              ? `Sedang dikerjakan ${row.admin_verifier?.name ?? "verifikator lain"}`
-                              : `Ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"}, belum mulai`
-                          }
-                        >
-                          <Lock size={13} />
-                          {row.admin_claimed_at
-                            ? `Sedang dikerjakan ${row.admin_verifier?.name ?? "verifikator lain"}`
-                            : `Ditugaskan ke ${row.admin_verifier?.name ?? "verifikator lain"} (belum mulai)`}
-                        </span>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={claimingId === row.id}
-                          onClick={() => void openDetail(row)}
-                          className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700 disabled:opacity-60"
-                        >
-                          {claimingId === row.id
-                            ? "Mengklaim..."
-                            : inProgressByMe
-                              ? "Lanjutkan pemeriksaan"
-                              : assignedToMeUnstarted
-                                ? "Mulai pemeriksaan"
-                                : "Klaim & periksa"}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
+              rows.map((row) => (
+                <tr key={row.id} className="border-b last:border-0">
+                  <td className="py-4">
+                    {formatDate(row.submitted_at || row.created_at)}
+                  </td>
+                  <td className="max-w-xs">
+                    <p className="font-medium text-gray-800">{row.title}</p>
+                    {row.latest_admin_verification?.catatan && (
+                      <p className="mt-0.5 line-clamp-1 text-xs text-red-600">
+                        Catatan terakhir:{" "}
+                        {row.latest_admin_verification.catatan}
+                      </p>
+                    )}
+                  </td>
+                  <td>{row.user?.name ?? `ID ${row.lead_researcher_id}`}</td>
+                  <td>{row.skema}</td>
+                  <td>
+                    <span
+                      className={`rounded px-2 py-1 text-xs font-medium ${
+                        statusClass[row.status] ?? "bg-gray-100 text-gray-700"
+                      }`}
+                    >
+                      {statusLabel[row.status] ?? row.status}
+                    </span>
+                  </td>
+                  <td>
+                    <button
+                      type="button"
+                      onClick={() => openDetail(row)}
+                      className="rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-700"
+                    >
+                      Periksa
+                    </button>
+                  </td>
+                </tr>
+              ))
             )}
             </tbody>
           </table>

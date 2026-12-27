@@ -44,13 +44,13 @@ const normalizeStatus = (status: string) => status.trim().toUpperCase();
 
 /**
  * Status yang boleh menerima PLOTTING TERPADU — samakan dengan gate
- * backend (SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED). Penugasan boleh
- * dilakukan sebelum verifikasi administrasi selesai; reviewer ilmiah
- * baru menilai setelah administrasi LOLOS.
+ * backend (SUBMITTED / ADMIN_REVISION / REVISION / ADMIN_VERIFIED).
+ * Verifikasi administrasi dan review ilmiah berjalan paralel.
  */
 const PLOTTABLE_STATUSES: readonly string[] = [
   "SUBMITTED",
   "ADMIN_REVISION",
+  "REVISION",
   "ADMIN_VERIFIED",
 ];
 
@@ -278,7 +278,7 @@ export default function ReviewList() {
 
       if (submittedItems.length === 0) {
         setWarningMessage(
-          "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED untuk dipilih.",
+          "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / REVISION / ADMIN_VERIFIED untuk dipilih.",
         );
         setAllSubmittedProposals([]);
         return;
@@ -345,7 +345,7 @@ export default function ReviewList() {
 
     if (proposalIds.length === 0) {
       setError(
-        "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED yang dipilih.",
+        "Tidak ada proposal berstatus SUBMITTED / ADMIN_REVISION / REVISION / ADMIN_VERIFIED yang dipilih.",
       );
       return;
     }
@@ -510,11 +510,12 @@ export default function ReviewList() {
           Catatan: proposal berstatus{" "}
           <span className="font-semibold">SUBMITTED</span> /{" "}
           <span className="font-semibold">ADMIN_REVISION</span> /{" "}
+          <span className="font-semibold">REVISION</span> /{" "}
           <span className="font-semibold">ADMIN_VERIFIED</span> bisa dipilih
-          untuk plotting terpadu (reviewer + verifikator administrasi dalam
-          satu aksi). Penugasan tetap bisa diubah setelahnya melalui ikon
-          pensil pada kolom Aksi. Reviewer ilmiah baru menilai setelah
-          proposal lolos verifikasi administrasi.
+          untuk plotting terpadu (reviewer + verifikator administrasi).
+          Verifikator administrasi wajib ditugaskan lewat plotting agar dapat
+          memeriksa proposal, sementara review ilmiah dan administrasi berjalan
+          paralel.
         </div>
       </div>
 
@@ -683,7 +684,7 @@ export default function ReviewList() {
                 <p className="text-sm text-gray-500">
                   {selectedCount > 0
                     ? "Proposal yang dipilih akan diproses sekaligus."
-                    : "Pilih proposal siap plotting (SUBMITTED / ADMIN_REVISION / ADMIN_VERIFIED) dari tabel di sebelah kiri."}
+                    : "Pilih proposal siap plotting (SUBMITTED / ADMIN_REVISION / REVISION / ADMIN_VERIFIED) dari tabel di sebelah kiri."}
                 </p>
               </div>
 
@@ -706,7 +707,7 @@ export default function ReviewList() {
                 </span>
               </div>
               <p className="mt-2 text-xs text-gray-500">
-                Hanya proposal berstatus SUBMITTED / ADMIN_REVISION /
+                Hanya proposal berstatus SUBMITTED / ADMIN_REVISION / REVISION /
                 ADMIN_VERIFIED yang akan dikirim ke endpoint bulk plotting.
               </p>
             </div>
@@ -970,9 +971,8 @@ export default function ReviewList() {
 
                 <p className="mt-3 text-xs text-gray-500">
                   Penugasan dapat diubah melalui tombol Edit Penugasan.
-                  Verifikator yang ditugaskan tetap harus mengklaim sendiri
-                  proposal ini; tanpa pilihan verifikator, proposal masuk
-                  antrean klaim bebas.
+                  Verifikator administrasi hanya dapat memeriksa proposal yang
+                  sudah ditugaskan kepadanya di sini.
                 </p>
               </section>
             </>

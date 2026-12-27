@@ -119,9 +119,8 @@ export interface Proposal {
   submitted_at: string | null;
   created_at: string;
   updated_at: string;
-  /** Klaim & riwayat verifikasi administrasi (gate REVIEWER_ADMINISTRASI). */
+  /** Penugasan & riwayat verifikasi administrasi (gate REVIEWER_ADMINISTRASI). */
   admin_verifier_id?: number | null;
-  admin_claimed_at?: string | null;
   admin_verifier?: { id: number; name: string } | null;
   latest_admin_verification?: {
     decision: string;
